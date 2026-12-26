@@ -12,10 +12,12 @@ import {squadShop,fieldReceipt} from 'tide/squad-shop.js';
 import {waveFor,gifts} from 'tide/field-kits.js';
 // The host confirms purchases. All previews use the same ratings as the match.
 import {DT,guns,traits,prices,stats,forgeCosts,armorCosts,armorReduction,speedCosts,speedBoost} from 'tide/shared.js';
+import {isBo1Weapon} from 'tide/bo1-arsenal.js';
 
 const ids=Object.keys(guns).filter(id=>!guns[id].special);
 const racks=[ids.slice(0,6),ids.slice(6).sort((a,b)=>prices[a]-prices[b])];
 const rackFor=id=>racks[1].includes(id)?1:0;
+const isAllowedWeapon=(id,bo1)=>!bo1||id==='spark'||isBo1Weapon(id);
 const shortcuts={KeyU:'forge',KeyI:'armor',KeyG:'speed',KeyT:'ammo'};
 const slotKeys={Digit1:0,Numpad1:0,Digit2:1,Numpad2:1};
 
@@ -474,10 +476,17 @@ export function startShop(sendBuy,onClose){
     });
     find('.dt-heading .dt-label').textContent='Slot '+(p.gun==='rocket'?3:selected);
     find('.dt-rack-head span').textContent='Equip in slot '+selected;
-    for(const button of backdrop.querySelectorAll('[data-rack]'))button.setAttribute('aria-pressed',Number(button.dataset.rack)===rack);
+    const bo1=Boolean(snapshot?.bo1?.enabled);
+    for(const button of backdrop.querySelectorAll('[data-rack]')){
+      const idx=Number(button.dataset.rack);
+      button.setAttribute('aria-pressed',idx===rack);
+      const count=bo1?racks[idx].filter(id=>isAllowedWeapon(id,true)).length:6;
+      const badgeEl=button.querySelector('b');
+      if(badgeEl)badgeEl.textContent=String(count).padStart(2,'0');
+    }
     for(const item of ids){
       const b=buttons.get(item),equipped=p.gun===item;
-      b.hidden=rackFor(item)!==rack;
+      b.hidden=!isAllowedWeapon(item,bo1)||rackFor(item)!==rack;
       const clip=p.loadout.find(c=>c.id===item);
       const owned=!!clip||p.owned?.includes(item)||item==='spark';
       const level=clip?.level??p.levels?.[item]??0;
@@ -565,7 +574,7 @@ export function startShop(sendBuy,onClose){
       boost.textContent=effect;
       boost.hidden=!effect;
     }
-    const key=[tab,rack,!!effect,cargo?.items.length,cargo?.eta===0,!!k,p.finish,snapshot.phase,Object.values(p.bag).join(','),p.cargo,p.perks?.join(','),p.licenses?.join(','),snapshot.wave,snapshot.hunt,snapshot.solo,p.armor,p.mobility,p.gun,p.points,
+    const key=[tab,rack,Boolean(snapshot?.bo1?.enabled),!!effect,cargo?.items.length,cargo?.eta===0,!!k,p.finish,snapshot.phase,Object.values(p.bag).join(','),p.cargo,p.perks?.join(','),p.licenses?.join(','),snapshot.wave,snapshot.hunt,snapshot.solo,p.armor,p.mobility,p.gun,p.points,
       ids.map(id=>p.levels?.[id]).join(','),(p.owned||[]).join(','),
       p.kit,p.giftWave,p.dealWave,p.recallWave,snapshot.players.map(v=>v.id+'/'+(v.hp>0||v.revive>0||v.bag.life>0)).join(','),
       benchSlot,...p.loadout.map(g=>[g.id,g.level,g.mag,g.stock,g.sight,g.magType,g.unlocked].join('/'))].join('|');
@@ -669,6 +678,7 @@ export function startShop(sendBuy,onClose){
   function choose(item){
     const b=buttons.get(item);
     if(!b||pending||backdrop.hidden||!available())return;
+    if(snapshot?.bo1?.enabled&&ids.includes(item)&&!isAllowedWeapon(item,true)&&!player.loadout.some(c=>c.id===item))return;
     if(ids.includes(item)&&rackFor(item)!==rack){rack=rackFor(item);render()}
     if(player.gun===item)return;
     if(player.gun==='rocket'&&item==='forge')return selectComet();

@@ -38,7 +38,12 @@ export const BO1_MAP_LAYOUTS={
       galil:{x:10,y:0,z:6.5},
       commando:{x:-8,y:0,z:9.5},
       rpk:{x:8,y:0,z:9.5}
-    }
+    },
+    doors:[
+      {id:'courtyard_gate',label:'Courtyard Debris',cost:750,x:5.5,y:0,z:0.5,yaw:0,radius:1.6},
+      {id:'armory_door',label:'Armory Door',cost:1000,x:-2.0,y:0,z:6.0,yaw:0.78,radius:1.6},
+      {id:'battlement_debris',label:'Battlement Debris',cost:1250,x:6.5,y:0,z:7.0,yaw:0,radius:1.6}
+    ]
   },
   evergreen:{
     box:[{x:4,y:0,z:22},{x:0,y:0,z:14},{x:-6,y:0,z:24}],
@@ -55,7 +60,12 @@ export const BO1_MAP_LAYOUTS={
       galil:{x:3,y:0,z:16},
       commando:{x:7,y:0,z:21},
       rpk:{x:10,y:0,z:26}
-    }
+    },
+    doors:[
+      {id:'trail_debris',label:'Trail Debris',cost:750,x:6.0,y:0,z:19.0,yaw:0.4,radius:1.6},
+      {id:'lodge_door',label:'Lodge Door',cost:1000,x:-1.5,y:0,z:26.0,yaw:0,radius:1.6},
+      {id:'shed_gate',label:'Generator Gate',cost:1250,x:8.0,y:0,z:23.5,yaw:1.57,radius:1.6}
+    ]
   },
   eden:{
     box:[{x:4,y:0,z:28},{x:0,y:0,z:25},{x:-6,y:0,z:30}],
@@ -72,7 +82,12 @@ export const BO1_MAP_LAYOUTS={
       galil:{x:3,y:0,z:22},
       commando:{x:-7,y:0,z:27},
       rpk:{x:7,y:0,z:27}
-    }
+    },
+    doors:[
+      {id:'east_gate',label:'East Atrium Debris',cost:750,x:6.0,y:0,z:25.5,yaw:0.5,radius:1.6},
+      {id:'west_gate',label:'West Lab Door',cost:1000,x:-6.0,y:0,z:25.5,yaw:-0.5,radius:1.6},
+      {id:'conservatory_door',label:'Garden Debris',cost:1250,x:0.0,y:0,z:32.5,yaw:0,radius:1.6}
+    ]
   },
   ashfield:{
     box:[{x:-1,y:0,z:19},{x:-5,y:0,z:11},{x:-11,y:0,z:21}],
@@ -89,7 +104,12 @@ export const BO1_MAP_LAYOUTS={
       galil:{x:-2,y:0,z:13},
       commando:{x:-12,y:0,z:18},
       rpk:{x:2,y:0,z:18}
-    }
+    },
+    doors:[
+      {id:'barn_debris',label:'Barn Debris',cost:750,x:-10.5,y:0,z:16.0,yaw:0.6,radius:1.6},
+      {id:'mill_door',label:'Mill Door',cost:1000,x:-5.0,y:0,z:23.0,yaw:0,radius:1.6},
+      {id:'orchard_gate',label:'Orchard Gate',cost:1250,x:1.5,y:0,z:23.0,yaw:0,radius:1.6}
+    ]
   },
   vesper:{
     box:[{x:-9,y:0,z:19},{x:-13,y:0,z:11},{x:-19,y:0,z:21}],
@@ -106,7 +126,12 @@ export const BO1_MAP_LAYOUTS={
       galil:{x:-20,y:0,z:18},
       commando:{x:-6,y:0,z:18},
       rpk:{x:-3,y:0,z:23}
-    }
+    },
+    doors:[
+      {id:'substation_door',label:'Substation Door',cost:750,x:-18.5,y:0,z:16.0,yaw:0.6,radius:1.6},
+      {id:'chapel_debris',label:'Chapel Debris',cost:1000,x:-13.0,y:0,z:23.0,yaw:0,radius:1.6},
+      {id:'alley_gate',label:'Alley Barricade',cost:1250,x:-6.0,y:0,z:16.5,yaw:1.57,radius:1.6}
+    ]
   },
   town:{
     box:[{x:-13.3,y:0,z:32.6},{x:-17.3,y:0,z:24.6},{x:-23.3,y:0,z:34.6}],
@@ -123,7 +148,12 @@ export const BO1_MAP_LAYOUTS={
       galil:{x:-24.3,y:0,z:31.6},
       commando:{x:-10.3,y:0,z:31.6},
       rpk:{x:-29.3,y:0,z:30.6}
-    }
+    },
+    doors:[
+      {id:'bank_door',label:'Bank Door',cost:750,x:-25.0,y:0,z:35.0,yaw:0.5,radius:1.6},
+      {id:'diner_debris',label:'Diner Debris',cost:1000,x:-17.3,y:0,z:35.6,yaw:0,radius:1.6},
+      {id:'garage_gate',label:'Garage Gate',cost:1250,x:-10.3,y:0,z:29.6,yaw:1.57,radius:1.6}
+    ]
   },
   blackwater:{
     box:[{x:-32,y:0,z:25},{x:-32,y:0,z:16}],
@@ -140,7 +170,12 @@ export const BO1_MAP_LAYOUTS={
       galil:{x:-20,y:0,z:38},
       commando:{x:-32,y:0,z:38},
       rpk:{x:-36,y:0,z:16}
-    }
+    },
+    doors:[
+      {id:'shack_door',label:'Shack Door',cost:750,x:-33.5,y:0,z:23.5,yaw:0.78,radius:1.6},
+      {id:'dock_debris',label:'Dock Debris',cost:1000,x:-34.5,y:0,z:31.0,yaw:0,radius:1.6},
+      {id:'depot_gate',label:'Depot Gate',cost:1250,x:-25.5,y:0,z:30.5,yaw:1.57,radius:1.6}
+    ]
   },
   pier:{
     box:[{x:19,y:0,z:22},{x:19,y:0,z:17},{x:13,y:0,z:27}],
@@ -157,7 +192,12 @@ export const BO1_MAP_LAYOUTS={
       galil:{x:26,y:0,z:24},
       commando:{x:11,y:0,z:32},
       rpk:{x:27,y:0,z:32}
-    }
+    },
+    doors:[
+      {id:'boardwalk_debris',label:'Boardwalk Debris',cost:750,x:24.5,y:0,z:22.5,yaw:0.78,radius:1.6},
+      {id:'arcade_door',label:'Arcade Door',cost:1000,x:19.0,y:0,z:29.5,yaw:0,radius:1.6},
+      {id:'wharf_gate',label:'Wharf Gate',cost:1250,x:11.5,y:0,z:28.5,yaw:1.57,radius:1.6}
+    ]
   }
 };
 
@@ -204,6 +244,17 @@ export function createBo1World(mapId='pier'){
       ...clonePos(pos)
     };
   });
+  const doors=(layout.doors||[]).map(d=>({
+    id:d.id,
+    label:d.label,
+    cost:d.cost,
+    x:d.x,
+    y:d.y??0,
+    z:d.z,
+    yaw:d.yaw??0,
+    radius:d.radius??1.6,
+    open:false
+  }));
   return {
     mapId:resolvedId,
     powerOn:false,
@@ -217,6 +268,7 @@ export function createBo1World(mapId='pier'){
     pap:clonePos(layout.pap),
     perks,
     wallBuys,
+    doors,
     drops:[],
     nextDropId:1
   };
@@ -328,6 +380,21 @@ export function nearestInteractable(world,player,maxDist=2.6,state=null){
       x:wb.x,
       y:wb.y,
       z:wb.z
+    },d);
+  }
+
+  // Closed Buyable Doors / Debris
+  for(const door of world.doors||[]){
+    if(door.open)continue;
+    const d=dist3(player,door);
+    consider({
+      type:'door',
+      id:door.id,
+      label:door.label,
+      cost:door.cost,
+      x:door.x,
+      y:door.y,
+      z:door.z
     },d);
   }
 
@@ -480,6 +547,19 @@ export function interactBo1World(world,player,state,guns={},rng=Math.random,maxD
       const upgraded=papName(clip.id,clip.level)||guns?.[clip.id]?.name||clip.id;
       return {ok:true,type:'pap',id:clip.id,level:clip.level,label:upgraded,cost,notice:`Pack-a-Punched: ${upgraded} (Lv.${clip.level})`};
     }
+
+    case 'door':{
+      const door=(world.doors||[]).find(d=>d.id===target.id);
+      if(!door)return {ok:false,type:'door',id:target.id,reason:'missing'};
+      if(door.open)return {ok:false,type:'door',id:door.id,reason:'already_open',notice:`${door.label} already cleared`};
+      const cost=door.cost;
+      if(pts<cost){
+        return {ok:false,type:'door',id:door.id,reason:'points',cost,notice:`Need $${cost-pts} more for ${door.label}`};
+      }
+      player.points=pts-cost;
+      door.open=true;
+      return {ok:true,type:'door',id:door.id,label:door.label,cost,notice:`Cleared ${door.label}!`};
+    }
   }
   return {ok:false,reason:'unknown'};
 }
@@ -581,6 +661,17 @@ export function bo1Snapshot(world,state,player=null){
     pap:world.pap,
     perks:world.perks,
     wallBuys:world.wallBuys,
+    doors:(world.doors||[]).map(d=>({
+      id:d.id,
+      label:d.label,
+      cost:d.cost,
+      x:d.x,
+      y:d.y,
+      z:d.z,
+      yaw:d.yaw??0,
+      radius:d.radius??1.6,
+      open:Boolean(d.open)
+    })),
     drops:(world.drops||[]).map(d=>({
       id:d.id,
       kind:d.kind,
@@ -598,4 +689,28 @@ export function bo1Snapshot(world,state,player=null){
     playerPerks:Array.isArray(player?.perks)?player.perks.slice():[],
     prompt
   };
+}
+
+export function pushOutOfDoors(world,p,pad=0.55){
+  if(!world||!p||!Array.isArray(world.doors))return false;
+  let pushed=false;
+  for(const door of world.doors){
+    if(door.open)continue;
+    const minDist=(door.radius??1.6)+pad;
+    const dx=p.x-door.x;
+    const dz=p.z-door.z;
+    const d=Math.hypot(dx,dz);
+    if(d<minDist){
+      if(d>1e-4){
+        const nx=dx/d;
+        const nz=dz/d;
+        p.x=door.x+nx*minDist;
+        p.z=door.z+nz*minDist;
+      }else{
+        p.x=door.x+minDist;
+      }
+      pushed=true;
+    }
+  }
+  return pushed;
 }

@@ -13,6 +13,16 @@ export const BO1_MACHINE_COLORS = {
   box: { wood: 0x5c3e26, slat: 0x472f1c, brass: 0xc29a48, cyan: 0x4ce8ff, gold: 0xffcf55 },
   power: { metal: 0x3c434a, off: 0xff3333, on: 0x3dff7a },
   wallBuy: { slate: 0x14181e, frame: 0x383e46, chalk: 0x8ef5ff },
+  door: {
+    wood: 0x523620,
+    plank: 0x3c2716,
+    steel: 0x2e343c,
+    lockBar: 0xff5e2b,
+    lockGlow: 0xff3b30,
+    amber: 0xffb038,
+    slate: 0x14181e,
+    frame: 0x3f4650
+  },
   drops: {
     max_ammo: 0x38ff7a,
     insta_kill: 0xff4252,
@@ -433,6 +443,192 @@ function buildWallBuyPlaque(id) {
   return { id, group, chalkMat };
 }
 
+function buildDoorMesh(door) {
+  const c = BO1_MACHINE_COLORS.door;
+  const id = door?.id != null ? String(door.id) : 'door';
+  const group = new T.Group();
+  group.name = `bo1-door-${id}`;
+
+  const panel = new T.Group();
+  group.add(panel);
+
+  const fadeMats = [];
+  const track = (mat, baseOpacity = 1) => {
+    fadeMats.push({ mat, baseOpacity });
+    return mat;
+  };
+
+  const woodMat = track(makeMat({
+    color: c.wood,
+    roughness: 0.88,
+    metalness: 0.05,
+    transparent: true,
+    opacity: 1
+  }), 1);
+  const plankMat = track(makeMat({
+    color: c.plank,
+    roughness: 0.92,
+    metalness: 0.04,
+    transparent: true,
+    opacity: 1
+  }), 1);
+  const steelMat = track(makeMat({
+    color: c.steel,
+    roughness: 0.48,
+    metalness: 0.72,
+    transparent: true,
+    opacity: 1
+  }), 1);
+  const slateMat = track(makeMat({
+    color: c.slate,
+    roughness: 0.86,
+    metalness: 0.14,
+    transparent: true,
+    opacity: 1
+  }), 1);
+  const frameMat = track(makeMat({
+    color: c.frame,
+    roughness: 0.46,
+    metalness: 0.65,
+    transparent: true,
+    opacity: 1
+  }), 1);
+
+  const lockBarMat = track(makeMat({
+    color: c.lockBar,
+    emissive: c.lockGlow,
+    emissiveIntensity: 1.2,
+    roughness: 0.28,
+    metalness: 0.35,
+    transparent: true,
+    opacity: 1
+  }), 1);
+  const lockAuraMat = track(makeGlowMat(c.lockGlow, 0.28, {
+    blending: T.AdditiveBlending,
+    depthWrite: false
+  }), 0.28);
+  const plaqueGlowMat = track(makeGlowMat(c.amber, 0.85, {
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+    depthWrite: false
+  }), 0.85);
+
+  // Heavy vertical steel side posts spanning ~3.0m wide x 2.4m tall
+  for (const sx of [-1.43, 1.43]) {
+    const post = new T.Mesh(new T.BoxGeometry(0.14, 2.42, 0.2), steelMat);
+    post.position.set(sx, 1.21, 0);
+    panel.add(post);
+  }
+  // Top lintel & ground threshold steel rails
+  const topRail = new T.Mesh(new T.BoxGeometry(3.0, 0.14, 0.18), steelMat);
+  topRail.position.set(0, 2.35, 0);
+  const botRail = new T.Mesh(new T.BoxGeometry(3.0, 0.12, 0.2), steelMat);
+  botRail.position.set(0, 0.06, 0);
+  panel.add(topRail, botRail);
+
+  // Vertical steel reinforcement straps
+  for (const sx of [-0.72, 0.72]) {
+    const strap = new T.Mesh(new T.BoxGeometry(0.09, 2.26, 0.16), steelMat);
+    strap.position.set(sx, 1.2, 0);
+    panel.add(strap);
+  }
+
+  // Heavy angled horizontal timber barricade slats
+  const slatConfigs = [
+    { y: 0.44, z: 0.03, rotZ: 0.035, h: 0.28, mat: woodMat },
+    { y: 0.9, z: -0.02, rotZ: -0.04, h: 0.26, mat: plankMat },
+    { y: 1.48, z: 0.025, rotZ: 0.03, h: 0.28, mat: woodMat },
+    { y: 1.98, z: -0.02, rotZ: -0.032, h: 0.27, mat: plankMat }
+  ];
+  for (const sc of slatConfigs) {
+    const slat = new T.Mesh(new T.BoxGeometry(2.88, sc.h, 0.085), sc.mat);
+    slat.position.set(0, sc.y, sc.z);
+    slat.rotation.z = sc.rotZ;
+    panel.add(slat);
+  }
+
+  // Heavy diagonal timber-and-steel cross-braces
+  const braceA = new T.Mesh(new T.BoxGeometry(3.32, 0.18, 0.075), plankMat);
+  braceA.position.set(0, 1.2, 0.075);
+  braceA.rotation.z = 0.63;
+  const braceB = new T.Mesh(new T.BoxGeometry(3.32, 0.16, 0.075), woodMat);
+  braceB.position.set(0, 1.2, -0.075);
+  braceB.rotation.z = -0.63;
+  panel.add(braceA, braceB);
+
+  // Glowing amber/crimson lock bar across the center
+  const lockBar = new T.Mesh(new T.BoxGeometry(2.74, 0.1, 0.22), lockBarMat);
+  lockBar.position.set(0, 1.18, 0);
+  panel.add(lockBar);
+
+  const lockAura = new T.Mesh(new T.BoxGeometry(2.82, 0.22, 0.3), lockAuraMat);
+  lockAura.position.set(0, 1.18, 0);
+  panel.add(lockAura);
+
+  // Side steel lock-bar end clamps
+  for (const sx of [-1.36, 1.36]) {
+    const clamp = new T.Mesh(new T.BoxGeometry(0.16, 0.22, 0.28), frameMat);
+    clamp.position.set(sx, 1.18, 0);
+    panel.add(clamp);
+  }
+
+  // Dual-faced framed dark chalk plaque with glowing lock icon
+  for (const dir of [1, -1]) {
+    const zBase = dir * 0.135;
+    const plaque = new T.Group();
+    plaque.position.set(0, 1.22, zBase);
+    if (dir === -1) plaque.rotation.y = Math.PI;
+
+    const backing = new T.Mesh(new T.BoxGeometry(0.92, 0.56, 0.04), slateMat);
+    plaque.add(backing);
+
+    const fTop = new T.Mesh(new T.BoxGeometry(0.98, 0.045, 0.06), frameMat);
+    fTop.position.set(0, 0.29, 0);
+    const fBot = new T.Mesh(new T.BoxGeometry(0.98, 0.045, 0.06), frameMat);
+    fBot.position.set(0, -0.29, 0);
+    const fLeft = new T.Mesh(new T.BoxGeometry(0.045, 0.62, 0.06), frameMat);
+    fLeft.position.set(-0.47, 0, 0);
+    const fRight = new T.Mesh(new T.BoxGeometry(0.045, 0.62, 0.06), frameMat);
+    fRight.position.set(0.47, 0, 0);
+    plaque.add(fTop, fBot, fLeft, fRight);
+
+    // Chalk border trim
+    const cTop = new T.Mesh(new T.PlaneGeometry(0.8, 0.02), plaqueGlowMat);
+    cTop.position.set(0, 0.21, 0.024);
+    const cBot = new T.Mesh(new T.PlaneGeometry(0.8, 0.02), plaqueGlowMat);
+    cBot.position.set(0, -0.21, 0.024);
+    const cLeft = new T.Mesh(new T.PlaneGeometry(0.02, 0.44), plaqueGlowMat);
+    cLeft.position.set(-0.4, 0, 0.024);
+    const cRight = new T.Mesh(new T.PlaneGeometry(0.02, 0.44), plaqueGlowMat);
+    cRight.position.set(0.4, 0, 0.024);
+    plaque.add(cTop, cBot, cLeft, cRight);
+
+    // Glowing chalk padlock emblem
+    const lockBody = new T.Mesh(new T.PlaneGeometry(0.24, 0.19), plaqueGlowMat);
+    lockBody.position.set(0, -0.055, 0.026);
+    const shackle = new T.Mesh(new T.TorusGeometry(0.085, 0.018, 6, 16, Math.PI), plaqueGlowMat);
+    shackle.position.set(0, 0.04, 0.026);
+    const keyhole = new T.Mesh(new T.PlaneGeometry(0.04, 0.075), slateMat);
+    keyhole.position.set(0, -0.06, 0.03);
+    plaque.add(lockBody, shackle, keyhole);
+
+    panel.add(plaque);
+  }
+
+  const initialOpen = !!door?.open;
+  group.visible = !initialOpen;
+  return {
+    id,
+    group,
+    panel,
+    lockBarMat,
+    lockAuraMat,
+    plaqueGlowMat,
+    fadeMats,
+    openProgress: initialOpen ? 1 : 0
+  };
+}
+
 function buildDropMesh(kind) {
   const color = BO1_MACHINE_COLORS.drops[kind] ?? 0xffe066;
   const group = new T.Group();
@@ -538,6 +734,7 @@ export function createBo1Machines(scene) {
   }
 
   const wallBuys = new Map();
+  const doors = new Map();
   const drops = new Map();
 
   let leverAngle = -0.75; // starts down (OFF)
@@ -716,6 +913,59 @@ export function createBo1Machines(scene) {
         drops.delete(key);
       }
     }
+
+    // 7. Buyable Doors / Debris Barriers
+    const doorList = normalizeList(bo1State.doors);
+    const seenDoors = new Set();
+    for (let i = 0; i < doorList.length; i++) {
+      const d = doorList[i];
+      const pos = safePos(d);
+      if (!pos) continue;
+      const id = d.id != null ? String(d.id) : `door-${i}`;
+      seenDoors.add(id);
+
+      let entry = doors.get(id);
+      if (!entry) {
+        entry = buildDoorMesh(d);
+        doors.set(id, entry);
+        root.add(entry.group);
+      }
+
+      entry.group.position.set(pos.x, pos.y, pos.z);
+      entry.group.rotation.y = pos.yaw;
+
+      const isOpen = !!d.open;
+      if (isOpen) {
+        entry.openProgress = Math.min(1, entry.openProgress + dt * 1.45);
+      } else {
+        entry.openProgress = Math.max(0, entry.openProgress - dt * 2.5);
+      }
+
+      const p = entry.openProgress;
+      const fade = Math.max(0, 1 - p);
+      if (p >= 0.999) {
+        entry.group.visible = false;
+        continue;
+      }
+
+      entry.group.visible = true;
+      entry.panel.position.y = -p * p * 2.55;
+
+      const pulse = 0.5 + 0.5 * Math.sin(t * 3.1 + i * 1.3);
+      for (const fm of entry.fadeMats) {
+        fm.mat.opacity = fm.baseOpacity * fade;
+      }
+      entry.lockBarMat.emissiveIntensity = (0.95 + 0.65 * pulse) * fade;
+      entry.lockAuraMat.opacity = (0.18 + 0.16 * pulse) * fade;
+      entry.plaqueGlowMat.opacity = (0.68 + 0.24 * pulse) * fade;
+    }
+    for (const [id, entry] of doors) {
+      if (!seenDoors.has(id)) {
+        root.remove(entry.group);
+        disposeObject(entry.group);
+        doors.delete(id);
+      }
+    }
   }
 
   function reset() {
@@ -725,6 +975,11 @@ export function createBo1Machines(scene) {
     power.group.visible = false;
     for (const p of perks.values()) p.group.visible = false;
     for (const wb of wallBuys.values()) wb.group.visible = false;
+    for (const d of doors.values()) {
+      root.remove(d.group);
+      disposeObject(d.group);
+    }
+    doors.clear();
     for (const d of drops.values()) {
       root.remove(d.group);
       disposeObject(d.group);

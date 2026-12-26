@@ -1,6 +1,6 @@
 import {createFunState,applyFunAction,getWorldMultipliers,STOCK_REFILL,DEFAULT_JUMP,DEFAULT_GRAVITY} from 'tide/bo1-fun.js';
 import {createBo1ModeState,awardPoints,rollPowerup,perkEffects} from 'tide/bo1-mode.js';
-import {createBo1World,nearestInteractable,interactBo1World,spawnBo1Drop,tickBo1World,bo1Snapshot} from 'tide/bo1-world.js';
+import {createBo1World,nearestInteractable,interactBo1World,spawnBo1Drop,tickBo1World,bo1Snapshot,pushOutOfDoors} from 'tide/bo1-world.js';
 import {addBots,botInput,botLimit} from 'tide/bots.js';
 import {encodeEnemy} from 'tide/frames.js';
 import {quillStep,tickQuills} from 'tide/quill.js';
@@ -172,14 +172,17 @@ function equip(p,id){
   if(id!=='rocket')p.primarySlot=p.loadout.findIndex(g=>g.id===id)+1;
   p.gun=id;p.reload=0;p.swap=.175;
 }
-function init(p,hunt,arena){
+function init(p,hunt,arena,bo1=false){
   const [x,z]=arena.starts[p.slot];
   p.markAt=p.liftAt=p.crouch=p.emoteAt=p.nextEmote=p.splatterUntil=0;
   p.emote='';p.crankLatch=false;
   Object.assign(p,{x,y:0,z,floor:0,vx:0,vy:0,vz:0,ledge:0,queuedJump:0,gaps:0,yaw:0,pitch:0,hp:100,speed:0,
-    primarySlot:hunt?2:1,gun:hunt?'ripper':'spark',loadout:[gunState('spark',p.finish),gunState('ripper',p.finish)],readyAt:{},reload:0,reloadSeq:0,
+    primarySlot:bo1?1:hunt?2:1,
+    gun:bo1?'spark':hunt?'ripper':'spark',
+    loadout:bo1?[gunState('spark',p.finish)]:[gunState('spark',p.finish),gunState('ripper',p.finish)],
+    readyAt:{},reload:0,reloadSeq:0,
     bag:freshBag(),cacheWave:0,itemDelay:0,recover:0,perks:[],licenses:[],cargo:'',savedWave:-1,
-    meleeUntil:0,points:startingCredits(hunt,arena.id),squadCash:0,cashAtRisk:null,held:0,pinned:false,rescue:0,escape:0,shove:null,safeUntil:0,vault:null,kills:0,grace:3,since:0,armor:0,mobility:0,
+    meleeUntil:0,points:bo1?500:startingCredits(hunt,arena.id),squadCash:0,cashAtRisk:null,held:0,pinned:false,rescue:0,escape:0,shove:null,safeUntil:0,vault:null,kills:0,grace:3,since:0,armor:0,mobility:0,
     inventory:{},queue:[],input:{...idle},aimHeld:false,ack:0,revive:0,swap:0,missed:0});
   for(const clip of p.loadout)p.inventory[clip.id]=clip;
   initKit(p);
@@ -206,7 +209,7 @@ export class Match{
     }
     return g;
   }
-  constructor(code,solo=false,map='pier',hunt=false,capacity=5){
+  constructor(code,solo=false,map='pier',hunt=false,capacity=5,opts={}){
     this.capacity=solo?1:map==='fortress'||capacity===4?4:5;
     this.arena=arenaFor(map);this.hunt=map!=='fortress'&&hunt===true;
     this.cases=entries(this.arena);this.found=0;this.lead=-1;
@@ -218,7 +221,7 @@ export class Match{
     this.run=campaign(this);
     this.timer=0;this.left=0;this.age=0;this.uid=0;this.foes=[];this.items=[];this.events=[];this.buffs={surge:0,freeze:0};this.fun=null;
     this.bo1World=createBo1World(this.arena.id);
-    this.bo1Mode=createBo1ModeState({enabled:false,solo:this.solo});
+    this.bo1Mode=createBo1ModeState({enabled:opts?.bo1!==false&&opts?.classic!==false,solo:this.solo});
   }
   restoreBars(){
     this.bars=this.arena.bars.map(b=>b.openInitially?0:100);
@@ -413,7 +416,7 @@ export class Match{
   add(id,name,kit,finish,character){
     if(this.players.size>=this.capacity)return false;
     const slot=[0,1,2,3,4].find(i=>![...this.players.values()].some(p=>p.slot===i));
-    const p={id,name,slot,character:Number.isInteger(character)&&character>=0&&character<5?character:slot,finish:finishBy(finish).id,kit:['repair','rescue','flare','battery'].includes(kit)?kit:'rescue'};init(p,this.hunt,this.arena);this.players.set(id,p);this.host??=id;
+    const p={id,name,slot,character:Number.isInteger(character)&&character>=0&&character<5?character:slot,finish:finishBy(finish).id,kit:['repair','rescue','flare','battery'].includes(kit)?kit:'rescue'};init(p,this.hunt,this.arena,!!this.bo1Mode?.enabled);this.players.set(id,p);this.host??=id;
     if(this.players.size===1&&this.botSeats)addBots(this,this.botSeats);
     if(['wave','break'].includes(this.phase)){
       lateSpawn(this,p);this.op?.team.push(name);
@@ -487,7 +490,7 @@ export class Match{
   emit(type,data={}){this.events.push({type,...data})}
   begin(id){
     if(id!==this.host||!['lobby','over','won'].includes(this.phase))return;
-    for(const p of this.players.values())init(p,this.hunt,this.arena);
+    for(const p of this.players.values())init(p,this.hunt,this.arena,!!this.bo1Mode?.enabled);
     resetRuins(this);
     this.wires=[];this.flying=[];this.quills=[];this.lures=[];this.supports=[];this.director=null;
     // A rematch starts at the last selected setting with a fresh record.
@@ -657,7 +660,7 @@ export class Match{
     if(i.item==='kit')activateKit(this,p);
     else if(i.item)useItem(this,p,i.item);
     if((i.slot===1||i.slot===2||i.slot===3)&&p.loadout[i.slot-1])equip(p,p.loadout[i.slot-1].id);
-    else if(i.switch)equip(p,p.loadout.find(g=>g.id!==p.gun).id);
+    else if(i.switch){const other=p.loadout.find(g=>g.id!==p.gun);if(other)equip(p,other.id);}
     if(i.buy)this.use(p);
     const prevReload=p.reload;
     const spec=useActions(p,i,this.age-p.missed*DT,this.emitAction);
@@ -1245,6 +1248,7 @@ export class Match{
             advanceActions(p,this.emitAction);
             p.input=older;p.ack=older.seq;
             move(p,older,this.solid);
+            if(this.bo1Mode?.enabled&&this.bo1World&&!p.vault)pushOutOfDoors(this.bo1World,p);
             if(older.fire||older.load)this.act(p,older);
             if(!p.hp)continue; // downPlayer already cleared the catch-up clock
             p.missed--;
@@ -1274,6 +1278,7 @@ export class Match{
         if(fp&&!p.vault&&fp.speed!==1){
           slide(p,(p.x-px)*(fp.speed-1),(p.z-pz)*(fp.speed-1),R,this.solid);
         }
+        if(this.bo1Mode?.enabled&&this.bo1World&&!p.vault)pushOutOfDoors(this.bo1World,p);
         if(this.fun?.active&&!p.vault&&(this.fun.jump!==DEFAULT_JUMP||this.fun.gravity!==DEFAULT_GRAVITY)){
           const wm=getWorldMultipliers(this.fun);
           if(py===0&&p.y>0&&p.vy>0&&wm.jumpScale!==1)p.vy*=Math.sqrt(wm.jumpScale);
