@@ -1,127 +1,136 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {gameLook,mouseLook,captureMouse,cursorLook,mouseMode,mouseSensitivity} from '../src/tide/mouse-look.js';
+import {bindMouseLook,mouseSensitivity} from '../src/tide/mouse-look.js';
 
-test('button-free look can make repeated full turns while locked and at the edge when capture is unavailable',()=>{
-  const canvas={ownerDocument:{pointerLockElement:null}};
-  let yaw=0,pitch=0;
-  const look=gameLook(canvas,(dx,dy)=>{yaw-=dx*.0022;pitch-=dy*.0022});
-  const move=(clientX,movementX=0,movementY=0)=>look.move({
-    type:'mousemove',buttons:0,clientX,clientY:350,movementX,movementY
-  },1000,700);
-  move(500);move(999);
-  for(let i=0;i<300;i++)look.advance(1/60);
-  assert.ok(yaw<-4*Math.PI);
-  move(980);
-  const stopped=yaw;
-  look.advance(.1);
-  assert.equal(yaw,stopped);
-  canvas.ownerDocument.pointerLockElement=canvas;
-  look.reset();
-  for(let i=0;i<60;i++)move(500,-100);
-  assert.ok(yaw-stopped>4*Math.PI);
-  move(500,0,12);
-  assert.ok(pitch<0);
-  canvas.ownerDocument.pointerLockElement=null;
-  look.reset();
-  move(100);move(1);
-  look.reset(); // Pause or open a shop while turning.
-  const paused=yaw;
-  look.advance(.1);
-  assert.equal(yaw,paused);
-});
-
-test('pointer lock remains the default and free cursor is opt-in',()=>{
-  for(const platform of ['MacIntel','macOS','Macintosh'])assert.equal(mouseMode('',platform),'capture');
-  assert.equal(mouseMode('capture','MacIntel'),'capture');
-  assert.equal(mouseMode('cursor','Win32'),'cursor');
-  assert.equal(mouseMode('','Win32'),'capture');
-  for(const old of ['0','',-1,null,'NaN','Infinity','10'])assert.equal(mouseSensitivity(old),1);
-  for(const n of [.2,.45,1,2.5])assert.equal(mouseSensitivity(String(n)),n);
-});
-
-test('cursor movement tracks absolute positions even when the browser has no useful deltas',()=>{
-  const turns=[];
-  const mouse=cursorLook((x,y)=>turns.push([x,y]));
-  mouse.reset({clientX:500,clientY:400});
-  for(const type of ['pointerrawupdate','pointermove','mousemove'])
-    mouse.move({type,buttons:0,clientX:450,clientY:380,movementX:0,movementY:0},1000,800);
-  mouse.move({buttons:1,clientX:460,clientY:395,movementX:-110,movementY:7},1000,800);
-  mouse.move({buttons:0,clientX:500,clientY:400},1000,800);
-  mouse.advance(.1);
-  assert.deepEqual(turns,[[-50,-20],[10,15],[40,5]]);
-});
-
-test('cursor turns continue at the boundary and stop on reverse, exit or a menu',()=>{
-  const turns=[];
-  const mouse=cursorLook((x,y)=>turns.push([x,y]));
-  const at=(clientX,clientY)=>mouse.move({clientX,clientY,buttons:0},1000,800);
-  at(500,400);at(995,400);mouse.advance(.1);
-  assert.equal(turns.length,2);assert.ok(turns[1][0]>0&&turns[1][1]===0);
-  at(992,400);mouse.advance(.1);
-  assert.equal(turns.length,3);assert.deepEqual(turns[2],[-3,0]);
-  at(500,2);mouse.advance(.1);
-  assert.ok(turns.at(-1)[1]<0);
-  mouse.reset();mouse.advance(.1);at(550,600);
-  assert.equal(turns.length,5);
-});
-
-function recorder(){
-  const turns=[];
-  const {move,reset}=mouseLook((x,y)=>turns.push([x,y]));
-  const send=(type,timeStamp,movementX,movementY,extra={})=>
-    move({type,timeStamp,movementX,movementY,buttons:0,pointerType:'mouse',...extra});
-  return {turns,send,reset};
+// Drive the same window listeners as the client. No button or keyboard
+// event precedes motion. Test the input path before and after browser lock.
+function session({activated=true,request}={}){
+  const win=Object.assign(new EventTarget(),{
+    navigator:{userActivation:{isActive:activated}},innerWidth:1000,innerHeight:800
+  });
+  const doc=Object.assign(new EventTarget(),{defaultView:win,pointerLockElement:null});
+  const turns=[],requests=[];
+  const canvas={ownerDocument:doc,focus(){},requestPointerLock(...args){
+    requests.push(args);
+    return request?.();
+  }};
+  function lock(on){
+    doc.pointerLockElement=on?canvas:null;
+    doc.dispatchEvent(new Event('pointerlockchange'));
+  }
+  doc.exitPointerLock=()=>lock(false);
+  let playing=true;
+  const look=bindMouseLook(canvas,()=>playing,(x,y)=>turns.push([x,y]));
+  const emit=(type,fields={})=>win.dispatchEvent(Object.assign(new Event(type),{buttons:0,...fields}));
+  const mouse=(clientX,clientY,movementX=0,movementY=0,buttons=0)=>
+    emit('mousemove',{clientX,clientY,movementX,movementY,buttons});
+  look.start();
+  return {doc,canvas,turns,requests,lock,emit,mouse,look,play(v){playing=v}};
 }
 
-test('button-free motion works on each stream, including a large first movement',()=>{
-  for(const type of ['pointerrawupdate','pointermove','mousemove']){
-    const {turns,send}=recorder();
-    send(type,1,-145,17);
-    send(type,2,0,20);
-    assert.deepEqual(turns,[[-145,17],[0,20]]);
+test('standard capture starts once and button-free motion turns through multiple revolutions',()=>{
+  const {lock,requests,turns,mouse,look}=session();
+  assert.deepEqual(requests,[[]]);
+  lock(true);
+  for(let i=0;i<64;i++)mouse(440,400,-100,i===1?17:0);
+  look.advance(.1);
+  assert.equal(turns.length,64);
+  assert.ok(turns.reduce((sum,[dx])=>sum-dx*.0022,0)>4*Math.PI);
+  assert.equal(turns[1][1],17);
+  mouse(440,400,10,22,1);mouse(440,400,10,22,2);mouse(440,400,10,22);
+  assert.deepEqual(turns.slice(-3),[[10,22],[10,22],[10,22]]);
+  assert.equal(requests.length,1);
+});
+
+test('all relative movement survives fixed coordinates before lock, during lock and after losing it',()=>{
+  const {lock,mouse,turns}=session();
+  for(const state of [null,true,false]){
+    if(state!==null)lock(state);
+    for(let n=0;n<5;n++)mouse(530,260,125,-20);
+  }
+  assert.deepEqual(turns,Array.from({length:15},()=>[125,-20]));
+});
+
+test('co-op guests without a recent gesture get immediate motion and continuous turns at the edge',()=>{
+  const {mouse,look,requests,turns}=session({activated:false});
+  mouse(500,400,25,10);mouse(999,400);
+  assert.deepEqual(turns,[[25,10],[499,0]]);
+  for(let i=0;i<300;i++)look.advance(1/60);
+  assert.ok(turns.reduce((sum,[dx])=>sum+dx*.0022,0)>4*Math.PI);
+  mouse(995,400);
+  look.advance(.1);
+  assert.deepEqual(turns.at(-1),[-4,0]);
+  assert.deepEqual(requests,[]);
+});
+
+test('capture failures and legacy requests never gate movement or prompt on firing',async()=>{
+  for(const request of [
+    ()=>Promise.reject(new DOMException('denied','NotAllowedError')),
+    ()=>{throw new DOMException('sandboxed','SecurityError')},
+    ()=>undefined
+  ]){
+    const {mouse,emit,turns,requests}=session({request});
+    mouse(150,200);mouse(210,211);
+    await Promise.resolve();
+    emit('mousedown',{button:0,buttons:1});emit('mouseup',{button:0});
+    emit('keydown',{code:'KeyW'});
+    mouse(218,186);
+    assert.deepEqual(turns,[[60,11],[8,-25]]);
+    assert.deepEqual(requests,[[]]);
   }
 });
 
-test('raw samples, coalesced pointer events and compatibility mouse events turn only once',()=>{
-  const {turns,send}=recorder();
-  send('pointerrawupdate',1,-29,-12);
-  send('pointerrawupdate',2,-21,-8);
-  send('pointermove',2,-50,-20);
-  send('mousemove',2,-50,-20);
-  send('pointermove',3,8,5);
-  send('mousemove',3,8,5);
-  send('mousemove',4,42,15);
-  assert.deepEqual(turns,[[-29,-12],[-21,-8],[8,5],[42,15]]);
+test('an absent pointer lock API and absolute-only trackpads work before and after menus',()=>{
+  const {canvas,mouse,look,turns,play}=session();
+  look.release();delete canvas.requestPointerLock;look.start();
+  mouse(400,300);mouse(425,291);mouse(450,280,-90,40,1);
+  play(false);mouse(200,590);look.advance(.1);
+  play(true);mouse(50,750);mouse(90,700);
+  assert.deepEqual(turns,[[25,-9],[25,-11],[40,-50]]);
 });
 
-test('absolute trackpad positions reset across menus and touch does not steer',()=>{
-  const {turns,send,reset}=recorder();
-  send('pointermove',1,0,0,{clientX:100,clientY:250});
-  send('pointermove',2,0,0,{clientX:125,clientY:241});
-  reset();
-  send('pointermove',3,0,0,{clientX:600,clientY:100});
-  send('pointermove',4,10,2,{pointerType:'touch'});
-  assert.deepEqual(turns,[[25,-9]]);
+test('paired pointer and mouse events count once, and unpaired pointer motion is retained',()=>{
+  const {emit,lock,turns,look}=session();
+  lock(true);
+  const pair={pointerType:'mouse',clientX:450,clientY:320,movementX:24,movementY:-15};
+  emit('pointermove',pair);emit('mousemove',pair);
+  emit('pointermove',pair);emit('mousemove',{...pair,movementX:0,movementY:0});
+  emit('pointermove',pair);emit('pointermove',pair);
+  look.advance(.016);look.advance(.016);
+  assert.deepEqual(turns,Array.from({length:4},()=>[24,-15]));
+  emit('pointermove',{...pair,pointerType:'touch'});
+  emit('mousemove',{...pair,sourceCapabilities:{firesTouchEvents:true}});
+  look.advance(.016);
+  assert.equal(turns.length,4);
 });
 
-test('capture tries raw input first and retries standard only while active',async()=>{
-  for(const active of [true,false]){
-    const calls=[];
-    const canvas={requestPointerLock(options){
-      calls.push(options);
-      if(options)return Promise.reject(new DOMException('unsupported','NotSupportedError'));
-    }};
-    await captureMouse(canvas,()=>active);
-    assert.deepEqual(calls,active?[{unadjustedMovement:true},undefined]:[{unadjustedMovement:true}]);
+test('a late grant cannot trap the pointer in menus or leave stale turning on resume',()=>{
+  const {play,look,mouse,doc,turns,lock,emit}=session();
+  mouse(510,200);mouse(999,202);
+  emit('pointermove',{clientX:998,clientY:270});
+  play(false);look.release();lock(true);
+  assert.equal(doc.pointerLockElement,null);
+  mouse(700,600,55,-33);
+  look.advance(.1);
+  play(true);look.start();look.advance(.1);
+  assert.deepEqual(turns,[[489,2]]);
+  mouse(450,300,-5,10);
+  assert.deepEqual(turns.at(-1),[-5,10]);
+});
+
+test('edge motion clears on blur, visibility changes and leaving the window',()=>{
+  const {doc,mouse,emit,look,turns}=session();
+  for(const reset of [()=>emit('blur'),()=>emit('mouseout',{relatedTarget:null}),
+    ()=>doc.dispatchEvent(new Event('visibilitychange'))]){
+    mouse(250,300);mouse(250,1);look.advance(.1);
+    assert.ok(turns.at(-1)[1]<0);
+    const n=turns.length;
+    reset();look.advance(.1);mouse(500,500);
+    assert.equal(turns.length,n);
   }
 });
 
-test('denied, legacy and absent capture APIs do not block input or repeat permission requests',async()=>{
-  let calls=0;
-  await captureMouse({requestPointerLock(){calls++;throw new DOMException('blocked','SecurityError')}},()=>true);
-  assert.equal(calls,1);
-  await captureMouse({requestPointerLock(){calls++}},()=>true);
-  await captureMouse({},()=>true);
-  assert.equal(calls,2);
+test('valid sensitivities survive upgrades and a bad stored value cannot freeze the camera',()=>{
+  for(const value of ['0','',-1,null,'NaN','Infinity','10'])assert.equal(mouseSensitivity(value),1);
+  for(const n of [.2,.45,1,2.5])assert.equal(mouseSensitivity(String(n)),n);
 });

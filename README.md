@@ -1,4 +1,4 @@
-# Dead Tide v2.11
+# Dead Tide v2.12
 
 A first-person survival game for up to five players. Defend Blackpine Station, survive seven districts, or hunt a boss.
 
@@ -305,7 +305,7 @@ Open **Controls** from the main or pause menu. Choose an action and press a key.
 
 WASD and the arrow keys both move your survivor. Move the mouse to look without holding a button. Left click or F fires and right click or O aims.
 
-**Settings → Mouse look → Automatic 360°** keeps the pointer centered so you can turn continuously. Start or resume a match and move the mouse in either direction. If the browser blocks pointer lock or you select **Free cursor**, move to the edge of the window to keep turning and move back to stop.
+Mouse look is automatic. Start or resume a match and move the mouse to turn in any direction. On browsers that allow pointer lock you can turn continuously. If capture is unavailable, ordinary movement still turns the camera. Move to an edge to keep turning and move back to stop. Adjust mouse and aim sensitivity in **Settings**.
 
 | Keys | Action |
 | --- | --- |
@@ -347,6 +347,8 @@ npm run dev
 ```
 
 This rebuilds the game and starts local Wrangler. Open [the local game](http://127.0.0.1:8787/) and run `npm test` in a second terminal. Stop and restart the dev server after editing the shared game rules. For a four-player Nightmare simulation across the seven districts, run `node test/profile-horde.mjs`. The benchmark excludes network and rendering time.
+
+For a browser check of the first-person camera, leave the local Worker running. Install the field tools once with `npm ci --prefix tools/field`, then run `node tools/field/check-mouse.cjs`. Set `CHROMIUM` to your Chromium executable if needed. The check measures the angle sent to the renderer during a full turn and after resuming, both with and without pointer lock.
 
 ### Deploy a tested revision
 

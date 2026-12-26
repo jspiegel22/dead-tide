@@ -1,4 +1,4 @@
-import {mouseMode,mouseSensitivity} from 'tide/mouse-look.js';
+import {mouseSensitivity} from 'tide/mouse-look.js';
 import {editBindings} from 'tide/bindings.js';
 
 export function preferences(read){
@@ -13,7 +13,7 @@ export function preferences(read){
     volume:number('volume',.6,0,1),hitVolume:number('feedback',1,0,1.5),
     quality:[0,1,2,3].includes(quality)?quality:1,
     resolution:[1,.85,.75,.65,.5].includes(resolution)?resolution:0,
-    sensitivity:mouseSensitivity(read('sens',1)),lookMode:mouseMode(read('mouse-mode','')),
+    sensitivity:mouseSensitivity(read('sens',1)),
     adsSpeed:number('ads-speed',1.08,.4,1.7),cameraMotion:number('motion-level',1,0,1),
     cameraFov:number('camera-fov',68,58,89),
     prioritize:flag('prioritize'),showFPS:flag('fps'),lowData:flag('low-data'),
@@ -27,12 +27,7 @@ export function openPreferences(dialog,type,prefs,{save,changed,hosted}){
   else{
     dialog.innerHTML=`<h3>Settings</h3><div class="dt-preferences">
       <section><h4>Controls &amp; camera</h4>
-        <label for="mouseMode">Mouse look</label>
-        <select id="mouseMode">
-          <option value="capture">Automatic 360°</option>
-          <option value="cursor">Free cursor</option>
-        </select>
-        <p id="mouseInfo" class="dt-quality-info"></p>
+        <p class="dt-quality-info" id="mouseInfo">Automatic 360° look is always on during play. Move the mouse to turn. Left click fires and right click aims.</p>
         <label for="sens">Mouse sensitivity</label><input id="sens" type="range" min=".2" max="2.5" step=".05" value="${prefs.sensitivity}">
         <label for="aimSpeed">Aim sensitivity <output id="aimPercent"></output></label>
         <input id="aimSpeed" type="range" min=".4" max="1.7" step=".02" value="${prefs.adsSpeed}">
@@ -91,10 +86,6 @@ export function openPreferences(dialog,type,prefs,{save,changed,hosted}){
       set('volume','volume',value);
     };
     $('feedback').oninput=e=>set('hitVolume','feedback',+e.target.value);
-    const describeMouse=()=>$('mouseInfo').textContent=prefs.lookMode==='cursor'?
-      'Move to look. Stay near an edge to keep turning.':'Move to look without holding a button. If pointer lock is unavailable, move to an edge to keep turning.';
-    $('mouseMode').value=prefs.lookMode;describeMouse();
-    $('mouseMode').onchange=e=>{set('lookMode','mouse-mode',e.target.value);describeMouse()};
     $('sens').oninput=e=>set('sensitivity','sens',mouseSensitivity(e.target.value));
     const aimLabel=()=>$('aimPercent').textContent=Math.round(prefs.adsSpeed*100)+'%';
     aimLabel();$('aimSpeed').oninput=e=>{set('adsSpeed','ads-speed',+e.target.value);aimLabel()};
