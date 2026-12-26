@@ -13,6 +13,7 @@ import {activeFinish,createFinishFX,projectFlash} from 'tide/finish-fx.js';
 import {playSurface} from 'tide/audio.js';
 import {createInfectedFX,ruptureColor} from 'tide/infected-fx.js';
 import {createBo1FX} from 'tide/bo1-fx.js';
+import {createBo1Machines} from 'tide/bo1-machines.js';
 import {createImpacts} from 'tide/impact-marks.js';
 import {buildEffects} from 'tide/effects.js';
 import {remotePose} from 'tide/remote-motion.js';
@@ -149,6 +150,7 @@ export async function graphics(onGraphicsChange){
   const impacts=createImpacts((material,point)=>playSurface(material,point,listener));
   const trails=createFinishFX();
   const bo1FX=createBo1FX();
+  const bo1Machines=createBo1Machines();
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let fxMotion=1;
   const pulse=new T.PointLight(0xff5c0d,0,10,1.7);
@@ -180,7 +182,7 @@ export async function graphics(onGraphicsChange){
       levels.set(arena.id,[area,env,buildStations(area,arena.blocks,arena.stations,arena.alarm,env.dressProp),keep?noop:placeCases(area,arena),hideSurface,landmark,showGates,createField(area,arena),buildVendor(area,arena),damage,buildWire(area,arena,env.dressProp),buildEffects(area),makePosts(area,arena)])
     }
     [scene,yard,updateStations,updateCases,visibility,hall,updateGates,updateField,updateVendor,updateDamage,updateWire,effects,postArt]=levels.get(arena.id);
-    scene.add(flash,ring,pulse,zone,status.pool,impacts.root,trails.root,infected.root,bo1FX.root);ring.visible=false;
+    scene.add(flash,ring,pulse,zone,status.pool,impacts.root,trails.root,infected.root,bo1FX.root,bo1Machines.root);ring.visible=false;
     crowd?.select(scene,yard);
     bakeShadows()
   }
@@ -331,7 +333,7 @@ export async function graphics(onGraphicsChange){
     activeReload=null;
     pass.reset();curve=pin=0;rig.reset();
     for(const a of actors.values())removeActor(a);actors.clear();
-    localShot=null;postArt?.reset();trails.reset();bo1FX.reset();listener=null;shockLife=0;flash.intensity=pulse.intensity=0;ring.visible=false;
+    localShot=null;postArt?.reset();trails.reset();bo1FX.reset();bo1Machines.reset();listener=null;shockLife=0;flash.intensity=pulse.intensity=0;ring.visible=false;
     for(const g of items.values())removeItem(g);items.clear();
     for(const l of labels.values())l.remove();labels.clear();recoil=shake=ads=0;activeGun=null;progress=0;lens(0,0);
   }
@@ -594,6 +596,7 @@ export async function graphics(onGraphicsChange){
     }
     trails.update(dt,cam,mode,fxMotion,renderer.domElement.height);
     bo1FX.tick(dt,fxMotion);
+    bo1Machines.sync(state?.bo1,t);
     hall?.(t,renderer,cam,mode,p);
     yard.reflect?.(renderer,cam,mode);
     if(hdr)pass.begin(mode>=2,scale>=.9,mode===3);
@@ -611,5 +614,5 @@ export async function graphics(onGraphicsChange){
     const p={x,y:0,z,floor:0,id:'test',hp:100,speed:0,gun:'spark',loadout:[{id:'spark',mag:14}]};
     draw(.01,{map,age:0,players:[p],enemies:[{id:0,x:0,z:2,yaw:0,kind:'walker',burning:true},{id:1,x:1,z:-5,yaw:0,kind:'walker'}],items:[],wires:[],ruins:[],supports:[],flying:[],lures:[]},p,{pitch:0,yaw:0,aim:false});reset();
   }
-  return {draw,event,reset,setQuality,warm,select,camera:cam,bo1FX,triggerBo1FX,get lost(){return lost()},get distortion(){return curve}}
+  return {draw,event,reset,setQuality,warm,select,camera:cam,bo1FX,bo1Machines,triggerBo1FX,get lost(){return lost()},get distortion(){return curve}}
 }

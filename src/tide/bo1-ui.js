@@ -200,6 +200,48 @@ button.act.ghost:hover { color: var(--fg); border-color: var(--bad); }
 .slider-head { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); }
 .slider-head span:last-child { font: 650 11.5px ui-monospace, Menlo, monospace; color: var(--fg); }
 input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; margin: 0; height: 14px; }
+button.act.classic {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-color: rgba(201, 30, 26, 0.45);
+  background: rgba(145, 22, 18, 0.14);
+}
+button.act.classic:hover { border-color: #d92a22; background: rgba(185, 28, 22, 0.24); }
+button.act.classic.on {
+  border-color: #e23f34;
+  background: rgba(201, 30, 26, 0.34);
+  color: #fff;
+  box-shadow: 0 0 12px rgba(226, 63, 52, 0.28);
+}
+button.act.classic .state-pill {
+  font: 800 9.5px ui-monospace, Menlo, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--muted);
+}
+button.act.classic.on .state-pill {
+  border-color: #ff6b5a;
+  background: rgba(255, 107, 90, 0.2);
+  color: #ffd5cf;
+}
+.bo1-badge {
+  font: 700 10px ui-monospace, Menlo, monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(99, 212, 113, 0.12);
+  border: 1px solid rgba(99, 212, 113, 0.38);
+  color: var(--ok);
+}
 `;
 
 const fmtMult = (v) => (Number.isInteger(v) ? `${v}×` : `${Number(v).toFixed(2).replace(/0$/, "")}×`);
@@ -218,6 +260,7 @@ function nearestIndex(list, value) {
 }
 
 const DEFAULT_STATE = {
+  classicMode: false,
   god: false,
   demigod: false,
   notarget: false,
@@ -294,6 +337,14 @@ export function createBo1Panel({
       <div class="notice" data-notice></div>
 
       <div class="section">
+        <div class="label"><span>Classic Mode</span></div>
+        <button type="button" class="act classic" data-toggle="classicMode">
+          <span>Classic Zombies HUD &amp; Rules</span>
+          <span class="state-pill" data-classic-pill>Off</span>
+        </button>
+      </div>
+
+      <div class="section">
         <div class="label"><span>Players</span><em data-points></em></div>
         <div class="chips">
           <button type="button" class="tchip" data-toggle="god">God</button>
@@ -348,7 +399,7 @@ export function createBo1Panel({
       </div>
 
       <div class="section">
-        <div class="label"><span>BO1 Weapons</span></div>
+        <div class="label"><span>BO1 Weapons</span><span class="bo1-badge" title="Quick-equip classic BO1 arsenal">BO1 Only Weapons</span></div>
         <div class="grid">
           ${BO1_PANEL_WEAPONS.map(
             ([id, label]) =>
@@ -389,6 +440,7 @@ export function createBo1Panel({
     return {
       ...DEFAULT_STATE,
       ...raw,
+      classicMode: Boolean(raw.classicMode ?? raw.bo1?.enabled),
       god: Boolean(player.god ?? raw.god),
       demigod: Boolean(player.demigod ?? raw.demigod),
       notarget: Boolean(player.notarget ?? raw.notarget),
@@ -406,6 +458,10 @@ export function createBo1Panel({
 
   function render() {
     const s = readState();
+    const classicBtn = card.querySelector('[data-toggle="classicMode"]');
+    if (classicBtn) classicBtn.classList.toggle("on", s.classicMode);
+    const classicPill = card.querySelector("[data-classic-pill]");
+    if (classicPill) classicPill.textContent = s.classicMode ? "On" : "Off";
     for (const key of ["god", "demigod", "notarget"]) {
       const btn = card.querySelector(`[data-toggle="${key}"]`);
       if (btn) btn.classList.toggle("on", s[key]);

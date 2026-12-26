@@ -1,4 +1,6 @@
 import {createFunState,applyFunAction,getWorldMultipliers,STOCK_REFILL,DEFAULT_JUMP,DEFAULT_GRAVITY} from 'tide/bo1-fun.js';
+import {createBo1ModeState,awardPoints,rollPowerup,perkEffects} from 'tide/bo1-mode.js';
+import {createBo1World,nearestInteractable,interactBo1World,spawnBo1Drop,tickBo1World,bo1Snapshot} from 'tide/bo1-world.js';
 import {addBots,botInput,botLimit} from 'tide/bots.js';
 import {encodeEnemy} from 'tide/frames.js';
 import {quillStep,tickQuills} from 'tide/quill.js';
@@ -215,6 +217,8 @@ export class Match{
     this.options=roomOptions({},this.arena.id,this.hunt,0);
     this.run=campaign(this);
     this.timer=0;this.left=0;this.age=0;this.uid=0;this.foes=[];this.items=[];this.events=[];this.buffs={surge:0,freeze:0};this.fun=null;
+    this.bo1World=createBo1World(this.arena.id);
+    this.bo1Mode=createBo1ModeState({enabled:false,solo:this.solo});
   }
   restoreBars(){
     this.bars=this.arena.bars.map(b=>b.openInitially?0:100);
@@ -338,8 +342,33 @@ export class Match{
       players:Object.fromEntries(Object.entries(f.players).map(([k,v])=>[k,{...v}]))
     };
   }
+  toggleBo1Mode(on){
+    this.bo1Mode??=createBo1ModeState({enabled:false,solo:this.solo});
+    this.bo1World??=createBo1World(this.arena.id);
+    this.bo1Mode.enabled=Boolean(on);
+    if(this.bo1Mode.enabled){
+      this.bo1Mode.solo=this.solo;
+      this.bo1Mode.round=Math.max(1,this.wave||1);
+    }
+    this.emit('bo1',{enabled:this.bo1Mode.enabled,powerOn:Boolean(this.bo1World.powerOn)});
+    return this.bo1Mode.enabled;
+  }
+  tryBo1Interact(p){
+    if(!this.bo1Mode?.enabled||!this.bo1World||!p||p.hp<=0||p.held)return false;
+    if(!nearestInteractable(this.bo1World,p,2.6,this.bo1Mode))return false;
+    const res=interactBo1World(this.bo1World,p,this.bo1Mode,guns);
+    if(res.notice)this.emit('notice',{id:p.id,text:res.notice});
+    if(res.ok)this.emit('bo1_interact',{id:p.id,...res});
+    return true;
+  }
   applyFun(p,m){
     if(!p||(!this.solo&&p.id!==this.host)||this.players.get(p.id)!==p)return {ok:false,reason:'unauthorized'};
+    if(m?.type==='bo1'||m?.kind==='bo1'||((m?.type==='toggle'||m?.kind==='toggle')&&m?.key==='classicMode')){
+      const next=typeof m.enabled==='boolean'?m.enabled:typeof m.value==='boolean'?m.value:!this.bo1Mode?.enabled;
+      const enabled=this.toggleBo1Mode(next);
+      this.emit('notice',{id:p.id,text:enabled?'Classic Zombies Mode ON':'Classic Zombies Mode OFF'});
+      return {ok:true,kind:'bo1',enabled};
+    }
     this.fun??=createFunState();
     const all=[...this.players.values()];
     const res=applyFunAction(this.fun,m,all,this.foes,guns);
@@ -377,6 +406,7 @@ export class Match{
       if(this.keep)keepAction(this,p,m.choice);
       return;
     }
+    if(this.tryBo1Interact(p))return;
     operationAction(this,p,m);
   }
   finishOperation(all){beginEvac(this,all)}
@@ -508,6 +538,7 @@ export class Match{
       this.emit('found',{index:clue.index,bonus,id:p.id});
       return;
     }
+    if(this.tryBo1Interact(p))return;
     if(!st||st.id==='repair'||st.id==='gate')return;
     if(st.id==='alarm'){
       if(this.phase!=='wave'||this.alarmUsed||p.points<st.cost){
@@ -628,7 +659,17 @@ export class Match{
     if((i.slot===1||i.slot===2||i.slot===3)&&p.loadout[i.slot-1])equip(p,p.loadout[i.slot-1].id);
     else if(i.switch)equip(p,p.loadout.find(g=>g.id!==p.gun).id);
     if(i.buy)this.use(p);
+    const prevReload=p.reload;
     const spec=useActions(p,i,this.age-p.missed*DT,this.emitAction);
+    if(this.bo1Mode?.enabled){
+      const fx=perkEffects(p);
+      if(fx.reloadMult<1&&p.reload>prevReload)p.reload*=fx.reloadMult;
+      if(spec&&!spec.special&&fx.fireRateMult<1&&p.readyAt[p.gun]!=null){
+        const now=this.age-p.missed*DT;
+        const wait=p.readyAt[p.gun]-now;
+        if(wait>0)p.readyAt[p.gun]=now+wait*fx.fireRateMult;
+      }
+    }
     if(this.fun?.active){
       const clip=p.loadout.find(q=>q.id===p.gun);
       if(clip&&this.fun.infiniteClip){clip.mag=Math.max(clip.mag,stats(clip).mag);p.reload=0}
@@ -639,6 +680,11 @@ export class Match{
   }
   damage(p,e,raw,head=false,assisted=false,cause){
     if(e.hp<=0)return 0;
+    if(this.bo1Mode?.enabled&&raw>0){
+      const fx=perkEffects(p);
+      if(fx.damageMult>1)raw*=fx.damageMult;
+      if(this.bo1Mode.powerups?.insta_kill>0)raw=Math.max(raw,e.hp);
+    }
     if(this.fun?.active&&this.fun.oneHit&&raw>0)raw=Math.max(raw,e.hp);
     if(this.players.size>1&&!assisted){
       e.contributors??=new Map();
@@ -656,7 +702,8 @@ export class Match{
       const boss=e.kind==='warden',special=!!mutations[e.kind];
       const base=boss?750:special?(head?100:80):head?45:30;
       const bonus=base+(!assisted&&p.perks.includes('salvage')?5:0);
-      p.points+=bonus;
+      if(this.bo1Mode?.enabled)awardPoints(this.bo1Mode,p,bonus);
+      else p.points+=bonus;
       // The team earns cash immediately, including from automatic defenses.
       // Cap only passive income so long waves still reward active players.
       for(const ally of this.players.values()){
@@ -674,6 +721,12 @@ export class Match{
       }
       if(boss){this.emit('blast',{x:e.x,z:e.z,floor:e.floor});this.emit('vanquish',{strain:e.strain});this.bossDefeated=true}
       this.emit('kill',{id:p.id,e:e.id,x:e.x,z:e.z,kind:e.kind,bloom:e.bloom,strain:e.strain,head,bonus,assisted,cause});
+      if(this.bo1Mode?.enabled&&this.bo1World&&(boss||draw(this,9,e.order??e.id)<.12)){
+        const dropPos=e.gate||(e.crossing?(e.floor>e.crossing.high.floor/2?e.crossing.high:e.crossing.low):e);
+        const kind=rollPowerup(()=>draw(this,10,e.order??e.id));
+        const d=spawnBo1Drop(this.bo1World,kind,dropPos.x,dropPos.floor||0,dropPos.z);
+        if(d)this.emit('bo1_drop',{drop:d});
+      }
       // A squad shares one drop budget. Extra players no longer trigger
       // a flurry of guaranteed pickups on their individual third kills.
       if(boss||(!this.items.length&&this.age>=this.nextDrop&&draw(this,6,e.order??e.id)<.05)){
@@ -1164,7 +1217,8 @@ export class Match{
       // burst can down a survivor before their own turn starts.
       if(!p.hp)continue;
       p.grace-=DT;p.since+=DT;
-      if(p.since>(p.perks.includes('medic')?2:5)+(twistAt(this)==='Fever'?4:0))p.hp=Math.min(100,p.hp+DT*8);
+      const maxHp=this.bo1Mode?.enabled?perkEffects(p).maxHp:100;
+      if(p.since>(p.perks.includes('medic')?2:5)+(twistAt(this)==='Fever'?4:0))p.hp=Math.min(maxHp,p.hp+DT*8);
       // A delayed input can spend one previously unused host tick. The
       // clock for this guest is age - missed * DT. It never exceeds room
       // time and never takes its timing from a client-supplied sequence.
@@ -1276,6 +1330,19 @@ export class Match{
     }
     this.items=this.items.filter(q=>(q.life-=DT)>0);
     stepItems(this);
+    if(this.bo1Mode?.enabled&&this.bo1World){
+      this.bo1Mode.round=Math.max(1,this.wave||1);
+      const bo1Events=tickBo1World(this.bo1World,DT,all,this.bo1Mode,this.foes,{bars:this.bars,getStats:stats});
+      for(const ev of bo1Events){
+        if(ev.kind==='powerup_pickup'){
+          if(ev.powerup==='carpenter')this.solid=solids(this.arena,this.bars,this.wires);
+          this.emit('bo1_powerup',ev);
+          this.emit('notice',{text:`${ev.label||ev.powerup}!`});
+        }else{
+          this.emit(ev.kind,ev);
+        }
+      }
+    }
     this.tickBurns();
     if(this.supports.length)tickSupport(this,all);
     if(this.quills.length)tickQuills(this);
@@ -1347,6 +1414,7 @@ export class Match{
       players:[...this.players.values()].map(p=>({id:p.id,...(p.bot?{bot:true}:{}),post:p.hp?p.post??null:null,held:p.held,pinned:p.pinned,escape:p.escape,escapeMax:escapeMax(this,p),splatter:round(Math.max(0,(p.splatterUntil||0)-this.age)),rescue:round(p.rescue),name:p.name,slot:p.slot,character:p.character,finish:p.finish,vault:p.vault,aim:!p.held&&p.hp>0&&p.gaps<10&&!!p.aimHeld,crouch:round(p.crouch||0),emote:this.age<p.nextEmote?p.emote:'',emoteAt:this.age<p.nextEmote?round(p.emoteAt):0,armor:p.armor,mobility:p.mobility,...(this.keep?{cacheWave:p.cacheWave}:{}),bag:{...p.bag},...fieldState(p),recover:round(p.recover),perks:p.perks.slice(),licenses:p.licenses.slice(),cargo:p.cargo,savedWave:p.savedWave,owned:Object.keys(p.inventory),storedMags:storedMags(p),levels:Object.fromEntries(Object.values(p.inventory).map(g=>[g.id,g.level])),floor:round(p.floor),x:round(p.x),y:round(p.y),z:round(p.z),vx:round(p.vx),vy:round(p.vy),vz:round(p.vz),queuedJump:round(p.queuedJump),ledge:round(p.ledge||0),yaw:round(p.yaw),pitch:round(p.pitch),speed:round(p.speed),hp:Math.ceil(p.hp),gun:p.gun,loadout:p.loadout.map(g=>({...g})),...actionState(p,this.age-p.missed*DT),points:p.points,cashAtRisk:p.cashAtRisk||0,kills:p.kills,ack:p.ack,revive:round(p.revive)})),
       enemies:this.foes.map(e=>enemyState(e,this.age,packed)),
       ...(this.fun?.active?{fun:this.funState()}:{}),
+      ...(this.bo1Mode?.enabled&&this.bo1World?{bo1:bo1Snapshot(this.bo1World,this.bo1Mode,[...this.players.values()][0]||null)}:{}),
       events:this.events.splice(0)};
   }
 }

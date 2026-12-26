@@ -30,6 +30,8 @@ import {startShop} from 'tide/shop.js';
 import {syncWindowPanels,DT,move,clamp,arenaFor,solids,dist,sameLevel,clear,nearRescue,startingCredits} from 'tide/shared.js';
 import {graphics} from 'tide/render.js';
 import {createBo1Panel} from 'tide/bo1-ui.js';
+import {createBo1Hud} from 'tide/bo1-hud.js';
+import {papName} from 'tide/bo1-arsenal.js';
 import {rows,feedback,hud,notice} from 'tide/hud.js';
 import {airliftPose} from 'tide/airlift-path.js';
 import {setAudio,sound,warnWave,resetWarnings,updateFlyover,prepareAudio,setFeedbackVolume} from 'tide/audio.js';
@@ -575,13 +577,53 @@ function update(s,restored=false){
       engine?.triggerBo1FX?.(event);
       continue;
     }
+    if(event.type==='bo1_powerup'){
+      bo1Hud?.showBanner?.((event.label||event.powerup||'POWER-UP').toUpperCase(),'#ffd966',2400);
+      sound('pickup',.85);
+      continue;
+    }
+    if(event.type==='box_ready'){
+      notice('Mystery Box ready'+(event.gun?': '+papName(event.gun,0):''),2600);
+      continue;
+    }
+    if(event.type==='box_moved'){
+      bo1Hud?.showBanner?.('MYSTERY BOX MOVED','#7ce8ff',2400);
+      continue;
+    }
+    if(event.type==='bo1'||event.type==='bo1_interact'){
+      bo1Panel?.render?.();
+      continue;
+    }
     const e=remote?actions.confirm(event,id):event;
     engine.event(e,listener,s.players);feedback(e,listener,s,p)
   }
+  const bo1=s.bo1;
+  bo1Hud?.setVisible?.(!!bo1?.enabled&&screen==='play');
+  if(bo1?.enabled){
+    if(typeof window.__bo1LastPts==='number'&&mine.points!==window.__bo1LastPts){
+      bo1Hud.pushPoints(mine.points-window.__bo1LastPts);
+    }
+    window.__bo1LastPts=mine.points;
+    const clip=mine.inventory?.[mine.gun];
+    bo1Hud.update({
+      wave:s.wave,
+      points:mine.points,
+      gunName:papName(mine.gun,clip?.level||0),
+      papLevel:clip?.level||0,
+      mag:clip?.mag??0,
+      stock:clip?.stock??0,
+      perks:bo1.playerPerks||[],
+      powerups:bo1.powerups||{},
+      prompt:bo1.prompt||null
+    });
+  }else{
+    window.__bo1LastPts=undefined;
+  }
 }
+const bo1Hud=createBo1Hud();
 const bo1Panel=createBo1Panel({
   toggleKey:'F9',
-  getState:()=>window.__bo1FunState||state?.fun||null,
+  getState:()=>({...((window.__bo1FunState||state?.fun)||{}),classicMode:!!state?.bo1?.enabled,bo1:state?.bo1||null}),
   onAction:a=>{
     if(!a||!socket)return;
     const msg={type:'fun'};

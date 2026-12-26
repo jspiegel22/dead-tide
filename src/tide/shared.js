@@ -21,10 +21,10 @@ export const guns={
   thundergun:{name:'Thundergun',desc:'Wonder cannon · air knockback',mag:4,stock:24,delay:.75,reload:2.4,power:460,spread:0,knockback:true,wonder:true,bo1:true},
   wunderwaffe:{name:'Wunderwaffe',desc:'Wonder rifle · chain lightning',mag:4,stock:28,delay:.625,reload:2.5,power:380,spread:0,chain:true,wonder:true,bo1:true},
   freezegun:{name:"Winter's Howl",desc:'Wonder cryo · freeze cone',mag:6,stock:36,delay:.5,reload:2.25,power:210,spread:0,chill:true,wonder:true,bo1:true},
-  galil:{name:'Galil',desc:'Balanced assault rifle · 2×',zoom:2,mag:35,stock:315,delay:.10,reload:1.95,power:74,spread:.008,bo1:true},
-  commando:{name:'Commando',desc:'Tactical assault rifle',mag:30,stock:270,delay:.088,reload:1.75,power:70,spread:.009,bo1:true},
-  rpk:{name:'RPK',desc:'Heavy LMG · high capacity',mag:100,stock:400,delay:.105,reload:2.75,power:68,spread:.017,bo1:true},
-  spas:{name:'SPAS-12',desc:'Heavy combat shotgun',mag:8,stock:64,delay:.55,reload:1.95,power:36,pellets:9,spread:.105,bo1:true},
+  galil:{name:'Galil',desc:'Balanced assault rifle · 2×',zoom:2,mag:35,stock:315,delay:.10,reload:1.95,power:74,spread:0,bo1:true},
+  commando:{name:'Commando',desc:'Tactical assault rifle',mag:30,stock:270,delay:.088,reload:1.75,power:70,spread:0,bo1:true},
+  rpk:{name:'RPK',desc:'Heavy LMG · high capacity',mag:100,stock:400,delay:.105,reload:2.75,power:68,spread:.004,bo1:true},
+  spas:{name:'SPAS-12',desc:'Heavy combat shotgun',mag:8,stock:64,delay:.55,reload:1.95,power:36,pellets:9,spread:.032,bo1:true},
   rocket:{name:'Comet',desc:'Rocket launcher',special:true,mag:1,stock:1,delay:.94,reload:1.85,power:430,spread:0}
 };
 // Passive bonuses are resolved for direct contacts only. Blast, sentry
