@@ -12,6 +12,7 @@ import {buildCrossroads} from 'tide/crossroads.js';
 import {activeFinish,createFinishFX,projectFlash} from 'tide/finish-fx.js';
 import {playSurface} from 'tide/audio.js';
 import {createInfectedFX,ruptureColor} from 'tide/infected-fx.js';
+import {createBo1FX} from 'tide/bo1-fx.js';
 import {createImpacts} from 'tide/impact-marks.js';
 import {buildEffects} from 'tide/effects.js';
 import {remotePose} from 'tide/remote-motion.js';
@@ -104,7 +105,7 @@ export async function graphics(onGraphicsChange){
   await prepareActors();
   const renderer=new T.WebGLRenderer({canvas:$('world'),antialias:false,powerPreference:'high-performance',alpha:false});
   renderer.autoClear=false;
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.09;
   renderer.outputColorSpace=T.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
   const lens=createLens(),pass=createCameraPass(T,renderer);
@@ -147,6 +148,7 @@ export async function graphics(onGraphicsChange){
   let listener=null;
   const impacts=createImpacts((material,point)=>playSurface(material,point,listener));
   const trails=createFinishFX();
+  const bo1FX=createBo1FX();
   const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
   let fxMotion=1;
   const pulse=new T.PointLight(0xff5c0d,0,10,1.7);
@@ -162,9 +164,14 @@ export async function graphics(onGraphicsChange){
     arena=arenaFor(map);
     if(!levels.has(arena.id)){
       const area=new T.Scene();
-      area.environmentIntensity=arena.id==='vesper'?.045:.14;
+      const night=arena.id==='vesper';
+      area.environmentIntensity=night?.085:.17;
       environmentLight(area);
       const env=buildCrossroads(area,arena);
+      const rim=new T.DirectionalLight(0x8ec5ff,night?.34:.22);
+      rim.position.set(-18,22,-14);rim.castShadow=false;
+      const fill=new T.HemisphereLight(0x7aa4d6,0x261c18,night?.18:.11);
+      area.add(rim,fill);
       const landmark=env.hall;
       const keep=arena.id==='fortress',noop=()=>{};
       const damage=keep?noop:buildDemolition(area,arena);
@@ -173,7 +180,7 @@ export async function graphics(onGraphicsChange){
       levels.set(arena.id,[area,env,buildStations(area,arena.blocks,arena.stations,arena.alarm,env.dressProp),keep?noop:placeCases(area,arena),hideSurface,landmark,showGates,createField(area,arena),buildVendor(area,arena),damage,buildWire(area,arena,env.dressProp),buildEffects(area),makePosts(area,arena)])
     }
     [scene,yard,updateStations,updateCases,visibility,hall,updateGates,updateField,updateVendor,updateDamage,updateWire,effects,postArt]=levels.get(arena.id);
-    scene.add(flash,ring,pulse,zone,status.pool,impacts.root,trails.root,infected.root);ring.visible=false;
+    scene.add(flash,ring,pulse,zone,status.pool,impacts.root,trails.root,infected.root,bo1FX.root);ring.visible=false;
     crowd?.select(scene,yard);
     bakeShadows()
   }
@@ -191,6 +198,8 @@ export async function graphics(onGraphicsChange){
       o.shadow.mapSize.setScalar(target);
       // Keep a soft penumbra in metres as the shadow resolution increases.
       o.shadow.radius=Math.max(1.15,target*.00071);
+      o.shadow.bias=-.00035;
+      o.shadow.normalBias=.025;
       o.shadow.needsUpdate=true;
     });
     renderer.shadowMap.needsUpdate=true;
@@ -234,15 +243,24 @@ export async function graphics(onGraphicsChange){
   let activeReload=null;
   const start=new T.Vector3(),tip=new T.Vector3(),to=[0,0,0];
   let localShot=null;
+  const BO1_WONDER_GUNS=new Set(['raygun','wunderwaffe','thundergun','freezegun']);
+  function triggerBo1FX(ev,origin){
+    return bo1FX.trigger(ev,origin);
+  }
   function event(ev,p,players){
     listener=p;
     if(ev.type==='melee'&&ev.id===p.id&&!ev.alreadyPlayed){
       gear.slash(ev.hit);gesture=0;
       if(ev.hit)shake=Math.max(shake,.017);
     }
-    if(ev.type==='postPulse'||ev.type==='storm'||ev.type==='assist'&&ev.post!=null)postArt?.cue(ev,trails,!fxMotion);
+    if(ev.type==='postPulse'||ev.type==='storm'||ev.type==='assist'&&ev.post!=null)postArt?.cue(ev,trails,!fxMotion,bo1FX);
     if(ev.type==='postPulse'&&!ev.bell&&!ev.hit)impacts.confirm({point:[ev.x,ev.y,ev.z]},p);
     infected.event(ev,p);
+    if(ev.type==='bo1fx'||ev.type==='wonder'||BO1_WONDER_GUNS.has(ev.type)){
+      const origin=p?[p.x,(p.y||0)+(p.floor||0)+1.37-.58*(p.crouch||0),p.z]:undefined;
+      bo1FX.trigger(ev,origin);
+      return;
+    }
     if(ev.type==='horror'){
       const d=dist(ev,p);
       if(ev.act==='burst'){
@@ -274,9 +292,9 @@ export async function graphics(onGraphicsChange){
       if(self&&!ev.alreadyPlayed){
         gear.fire();atImpact=false;
         const comet=ev.gun==='rocket';
-        recoil=comet?.052:ev.gun==='breaker'?.035:.016;
-        flash.intensity=(comet?42:23)*(.25+.75*fxMotion);
-        flash.color.setHex(comet?0xff773d:0xffae67);
+        recoil=comet?.052:ev.gun==='breaker'?.035:ev.gun==='thundergun'?.044:.016;
+        flash.intensity=(comet?42:BO1_WONDER_GUNS.has(ev.gun)?16:23)*(.25+.75*fxMotion);
+        flash.color.setHex(ev.gun==='raygun'?0x36ff8c:ev.gun==='wunderwaffe'||ev.gun==='freezegun'?0x66dbff:ev.gun==='thundergun'?0xc8ebff:comet?0xff773d:0xffae67);
       }
       // A local preview has no impact. Keep the confirmed impact, even if
       // the first-person animation has already played.
@@ -288,6 +306,10 @@ export async function graphics(onGraphicsChange){
         else start.set(owner.x,(owner.y||0)+(owner.floor||0)+1.37-.58*(owner.crouch||0),owner.z);
         trails.round(start,end);
       }else if(self)localShot=ev;
+      if(BO1_WONDER_GUNS.has(ev.gun)&&fxMotion){
+        const from=self?cam.position.clone().addScaledVector(cam.getWorldDirection(mask),.65):start.clone();
+        bo1FX.trigger(ev,from);
+      }
       impacts.confirm(ev,p);
       if(ev.hit&&!ev.surface)for(let i=0;i<(fxMotion?5:2);i++){
         for(let j=0;j<3;j++)to[j]=end[j]+(Math.random()-.5)*.6+(j===1?.13:0);
@@ -309,7 +331,7 @@ export async function graphics(onGraphicsChange){
     activeReload=null;
     pass.reset();curve=pin=0;rig.reset();
     for(const a of actors.values())removeActor(a);actors.clear();
-    localShot=null;postArt?.reset();trails.reset();listener=null;shockLife=0;flash.intensity=pulse.intensity=0;ring.visible=false;
+    localShot=null;postArt?.reset();trails.reset();bo1FX.reset();listener=null;shockLife=0;flash.intensity=pulse.intensity=0;ring.visible=false;
     for(const g of items.values())removeItem(g);items.clear();
     for(const l of labels.values())l.remove();labels.clear();recoil=shake=ads=0;activeGun=null;progress=0;lens(0,0);
   }
@@ -571,6 +593,7 @@ export async function graphics(onGraphicsChange){
       localShot=null;
     }
     trails.update(dt,cam,mode,fxMotion,renderer.domElement.height);
+    bo1FX.tick(dt,fxMotion);
     hall?.(t,renderer,cam,mode,p);
     yard.reflect?.(renderer,cam,mode);
     if(hdr)pass.begin(mode>=2,scale>=.9,mode===3);
@@ -588,5 +611,5 @@ export async function graphics(onGraphicsChange){
     const p={x,y:0,z,floor:0,id:'test',hp:100,speed:0,gun:'spark',loadout:[{id:'spark',mag:14}]};
     draw(.01,{map,age:0,players:[p],enemies:[{id:0,x:0,z:2,yaw:0,kind:'walker',burning:true},{id:1,x:1,z:-5,yaw:0,kind:'walker'}],items:[],wires:[],ruins:[],supports:[],flying:[],lures:[]},p,{pitch:0,yaw:0,aim:false});reset();
   }
-  return {draw,event,reset,setQuality,warm,select,camera:cam,get lost(){return lost()},get distortion(){return curve}}
+  return {draw,event,reset,setQuality,warm,select,camera:cam,bo1FX,triggerBo1FX,get lost(){return lost()},get distortion(){return curve}}
 }

@@ -17,6 +17,14 @@ export const guns={
   echo:{name:'Bison',desc:'Heavy carbine',mag:6,stock:60,delay:.55,reload:1.65,power:193,spread:.006},
   nova:{name:'Kestrel',desc:'Burst rifle',mag:18,stock:144,delay:.225,reload:1.85,power:37,pellets:3,spread:.027},
   halo:{name:'Watchman',desc:'Scout rifle · 2×',zoom:2,mag:12,stock:108,delay:.35,reload:2,power:178,spread:.002},
+  raygun:{name:'Ray Gun',desc:'Wonder pistol · plasma splash',mag:20,stock:160,delay:.325,reload:2.1,power:320,spread:0,splash:true,wonder:true,bo1:true},
+  thundergun:{name:'Thundergun',desc:'Wonder cannon · air knockback',mag:4,stock:24,delay:.75,reload:2.4,power:460,spread:0,knockback:true,wonder:true,bo1:true},
+  wunderwaffe:{name:'Wunderwaffe',desc:'Wonder rifle · chain lightning',mag:4,stock:28,delay:.625,reload:2.5,power:380,spread:0,chain:true,wonder:true,bo1:true},
+  freezegun:{name:"Winter's Howl",desc:'Wonder cryo · freeze cone',mag:6,stock:36,delay:.5,reload:2.25,power:210,spread:0,chill:true,wonder:true,bo1:true},
+  galil:{name:'Galil',desc:'Balanced assault rifle · 2×',zoom:2,mag:35,stock:315,delay:.10,reload:1.95,power:74,spread:.008,bo1:true},
+  commando:{name:'Commando',desc:'Tactical assault rifle',mag:30,stock:270,delay:.088,reload:1.75,power:70,spread:.009,bo1:true},
+  rpk:{name:'RPK',desc:'Heavy LMG · high capacity',mag:100,stock:400,delay:.105,reload:2.75,power:68,spread:.017,bo1:true},
+  spas:{name:'SPAS-12',desc:'Heavy combat shotgun',mag:8,stock:64,delay:.55,reload:1.95,power:36,pellets:9,spread:.105,bo1:true},
   rocket:{name:'Comet',desc:'Rocket launcher',special:true,mag:1,stock:1,delay:.94,reload:1.85,power:430,spread:0}
 };
 // Passive bonuses are resolved for direct contacts only. Blast, sentry
@@ -34,6 +42,14 @@ export const traits={
   echo:'Follow-up · +35% on repeat hits within 1.5s',
   nova:'Pursuit · +40% against burning or slowed targets',
   halo:'Spotter · +20% squad hit damage on this target for 3s',
+  raygun:'Plasma splash · detonates green energy on impact',
+  thundergun:'Air cannon · blasts and knocks back a cone',
+  wunderwaffe:'Chain arc · jumps lightning across nearby infected',
+  freezegun:'Cryo blast · freezes and slows infected in a cone',
+  galil:'Steady · +15% against wounded infected',
+  commando:'Strafe · +20% while moving',
+  rpk:'Suppressive · +20% in the last third of each magazine',
+  spas:'Heavy impact · brief stagger slow on hit',
   rocket:'Heavy blast · dedicated third slot'
 };
 export function traitPower(p,e,g,age,buffs){
@@ -57,12 +73,26 @@ export function traitPower(p,e,g,age,buffs){
     case 'ranger': return power*(e.hurt>0?1.15:1);
     case 'volt': return power*(e.kind==='brute'||e.kind==='warden'?1.2:1);
     case 'tempest': return power*(p.inventory.tempest.mag<g.mag/3?1.2:1);
+    case 'raygun': return power*(e.kind==='brute'||e.kind==='warden'?1.15:1);
+    case 'thundergun':
+      if(e.kind!=='warden')e.chillUntil=Math.max(e.chillUntil||0,age+.65);
+      break;
+    case 'wunderwaffe': return power*(e.kind==='brute'||e.kind==='warden'?1.1:1);
+    case 'freezegun':
+      if(e.kind!=='warden')e.chillUntil=Math.max(e.chillUntil||0,age+4.5);
+      break;
+    case 'galil': return power*(e.hurt>0?1.15:1);
+    case 'commando': return power*(p.speed>1?1.2:1);
+    case 'rpk': return power*(p.inventory.rpk?.mag<g.mag/3?1.2:1);
+    case 'spas':
+      if(e.kind!=='warden')e.chillUntil=Math.max(e.chillUntil||0,age+.42);
+      break;
   }
   return power;
 }
 export const forgeCosts=[550,1100,1750,2550,3600];
 export const startingCredits=(hunt,map)=>map==='fortress'?2000:hunt?1800:750;
-export const prices={spark:0,ripper:0,breaker:1100,ranger:1650,volt:2250,tempest:3100,ember:3800,frost:4400,pulse:1450,echo:2050,nova:3350,halo:5100,ammo:85};
+export const prices={spark:0,ripper:0,breaker:1100,ranger:1650,volt:2250,tempest:3100,ember:3800,frost:4400,pulse:1450,echo:2050,nova:3350,halo:5100,raygun:6500,thundergun:8500,wunderwaffe:7500,freezegun:6000,galil:2400,commando:2300,rpk:3200,spas:1950,ammo:85};
 export const colors=['#58E9FF','#FFE26A','#B0F56B','#EEA3FF','#A2B6FF'];
 export const drops={
   surge:{name:'Overdrive',color:'#ffa04e',desc:'Double damage',icon:'×2',duration:20},

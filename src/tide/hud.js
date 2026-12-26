@@ -446,7 +446,7 @@ export function feedback(e,p,s,me=p){
   if(['load','release','seat','lock'].includes(e.type)){
     const owner=e.id===p.id?p:s.players.find(q=>q.id===e.id);
     if(owner&&!(owner===p&&e.alreadyPlayed)&&dist(p,owner)<12){
-      const rate=({spark:1.14,breaker:.87,ripper:1.08,ranger:.97,volt:.94,tempest:.81,ember:1.12,frost:.83,pulse:1.24,echo:.74,nova:1.05,halo:.91,rocket:.82})[e.gun]??1;
+      const rate=({spark:1.14,breaker:.87,ripper:1.08,ranger:.97,volt:.94,tempest:.81,ember:1.12,frost:.83,pulse:1.24,echo:.74,nova:1.05,halo:.91,rocket:.82,raygun:1.16,thundergun:.72,wunderwaffe:.76,freezegun:.88,galil:.95,commando:1.04,rpk:.78,spas:.84})[e.gun]??1;
       sound(e.type,owner===p?1:.35*(1-dist(p,owner)/12),owner===p?0:pan(owner),rate);
     }
   }

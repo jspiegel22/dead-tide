@@ -3,6 +3,7 @@
 import * as T from 'three';
 import {glove,openHand} from 'tide/gloves.js';
 import {applyFinish} from 'tide/enamel.js';
+import {bo1WeaponMeta,papEmissive} from 'tide/bo1-arsenal.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -22,6 +23,14 @@ const options={
   ember:   {length:49,mark:'FORGE',ink:0x534339,trim:0x835738,kick:.57,eye:4.64,home:26,balance:11.14},
   frost:   {length:57,mark:'BRIAR',ink:0x424b39,trim:0x867e61,kick:.91,eye:4.84,home:28,balance:11.57},
   tempest: {length:61,mark:'BADGER',ink:0x59604c,trim:0xa79069,kick:.76,eye:4.34,home:30,balance:12.2},
+  raygun:     {length:29,mark:'RAY GUN',ink:0x9e2528,trim:0xc7ccd1,kick:1.05,eye:4.45,home:29.5,balance:9.4},
+  thundergun: {length:60,mark:'THUNDERGUN',ink:0x3f4950,trim:0xb47f45,kick:1.85,eye:7.3,home:33.5,balance:13.2},
+  wunderwaffe:{length:58,mark:'DG-2',ink:0x4b4337,trim:0xb08b55,kick:1.18,eye:5.15,home:30.2,balance:11.6},
+  freezegun:  {length:39,mark:'HOWL',ink:0x2b3e52,trim:0x8fb6cf,kick:.96,eye:4.65,home:28.5,balance:10.3},
+  galil:      {length:54,mark:'GALIL',ink:0x2f3330,trim:0x77715e,kick:.62,eye:4.95,home:27.5,balance:11.2},
+  commando:   {length:49,mark:'COMMANDO',ink:0x2c3035,trim:0x6f6e64,kick:.56,eye:5.05,home:26.8,balance:10.9},
+  rpk:        {length:64,mark:'RPK',ink:0x3a3632,trim:0x9b663f,kick:.78,eye:4.55,home:30.5,balance:12.1},
+  spas:       {length:56,mark:'SPAS-12',ink:0x25282c,trim:0x6e7378,kick:1.48,eye:3.85,home:28.8,balance:10.6},
   rocket:  {length:57,mark:'COMET',ink:0x424936,trim:0xad8856,kick:1.61,eye:8.71,home:34.1,balance:13.64}
 };
 const ink=0x131519,dark=0x242728,steel=0x747674,edge=0xa8a798,gun=0x454746;
@@ -79,6 +88,10 @@ function makeShared(){
     weave,rubber,
     charge:new T.MeshBasicMaterial({color:0xbcab76,vertexColors:true,toneMapped:false}),
     pulse:new T.MeshBasicMaterial({color:0xbfb491,toneMapped:false}),
+    rayGlow:new T.MeshBasicMaterial({color:0x49ff7b,toneMapped:false}),
+    thunderGlow:new T.MeshBasicMaterial({color:0x5fd8ff,toneMapped:false}),
+    waffeGlow:new T.MeshBasicMaterial({color:0x60f7ff,toneMapped:false}),
+    cryoGlow:new T.MeshBasicMaterial({color:0x73e4ff,toneMapped:false}),
     wood:material('wood',.07,.68,.034),
     paint:new T.MeshStandardMaterial({vertexColors:true,metalness:.12,roughness:.84,map:aged.map,bumpMap:aged.map,bumpScale:.009})
   };
@@ -294,9 +307,323 @@ function profilePanel(b,points,width,tint,material,bevel=.16){
     bevelThickness:bevel,bevelSegments:2,curveSegments:1});
   b.add(panel,tint,material,[-width/2,0,0],[0,H,0]);
 }
+// BO1 Zombies-inspired high-detail procedural viewmodels.
+const bo1GlowMat={raygun:'rayGlow',thundergun:'thunderGlow',wunderwaffe:'waffeGlow',freezegun:'cryoGlow'};
+function buildRayGun(b,c){
+  const crimson=c.ink,chrome=c.trim,brass=0xa6834e;
+  // Tapered retro-futuristic crimson body shell with side cooling ribs.
+  b.box(0,.2,-9.2,4.4,5.1,16.8,crimson,.85,'metal');
+  b.box(0,-2.1,-8.4,3.8,2.1,13.6,dark,.55,'rubber');
+  b.box(0,2.55,-6.8,3.2,.95,11.2,chrome,.38,'metal');
+  for(let i=0;i<5;i++){
+    const z=-3.6-i*2.4;
+    b.box(0,.35,z,4.85,3.2,.52,chrome,.14,'metal');
+    b.box(0,.35,z-.28,4.95,2.4,.14,dark,.04,'metal');
+  }
+  // Rear domed emitter cap and twin brass stabilizer fins.
+  b.add(new T.SphereGeometry(2.35,18,12),crimson,'metal',[0,.4,-.4],[0,0,0],[.95,1.02,.78]);
+  b.hoop(0,.4,-.3,2.3,.18,1.1,chrome,'metal',20);
+  b.tube(0,.4,.95,.35,1.25,dark,'metal',16);
+  b.tube(0,.4,1.18,.22,.78,0xffffff,'rayGlow',14);
+  for(const s of [-1,1]){
+    b.box(s*2.25,2.2,-1.6,.42,2.2,3.6,crimson,.14,'metal',[.25,0,-s*.28]);
+    b.box(s*2.32,2.2,-1.6,.12,1.6,2.8,chrome,.04,'metal',[.25,0,-s*.28]);
+    b.bolt(s,2.18,-1.1,-4.2,.24);
+    b.bolt(s,2.18,-1.1,-12.6,.24);
+    // Side glowing energy core window.
+    b.box(s*2.24,1.2,-8.2,.2,1.35,4.4,ink,.08,'metal');
+    b.box(s*2.34,1.2,-8.2,.1,.88,3.7,0xffffff,.03,'rayGlow');
+  }
+  // Forward chrome emitter barrel with 3 iconic glowing plasma rings.
+  b.tube(0,.55,-22.2,11.6,1.38,chrome,'metal',20);
+  b.tube(0,.55,-17.8,1.6,2.12,dark,'metal',20);
+  b.tube(0,.55,-17.8,.5,2.24,brass,'metal',20);
+  for(const [z,r,glow] of [[-19.8,2.55,2.32],[-22.6,2.18,1.98],[-25.4,1.82,1.62]]){
+    b.hoop(0,.55,z,r,.16,.9,chrome,'metal',24);
+    b.hoop(0,.55,z,glow,.24,1.0,0xffffff,'rayGlow',24);
+  }
+  // Flared emitter muzzle bell.
+  b.rod([0,.55,-26.6],[0,.55,-28.9],1.25,2.45,chrome,'metal',20);
+  b.tube(0,.55,-28.95,.22,2.05,ink,'metal',20);
+  b.tube(0,.55,-29.02,.18,1.45,0xffffff,'rayGlow',18);
+  markings(b,'raygun',2.22,-.4,-8.2,6.2);
+}
+function buildThundergun(b,c){
+  const body=c.ink,brass=c.trim;
+  // Massive turbine rear housing.
+  b.tube(0,.4,-3.8,11.5,5.15,body,'metal',24);
+  b.tube(0,.4,2.1,1.6,4.85,dark,'metal',24);
+  b.hoop(0,.4,2.6,4.25,.28,1.1,brass,'metal',24);
+  b.tube(0,.4,3.15,.35,2.85,ink,'rubber',20);
+  b.hoop(0,.4,3.25,2.15,.18,.9,0xffffff,'thunderGlow',20);
+  // Radial rear cooling fins.
+  for(let i=0;i<12;i++){
+    const a=i*PI/6;
+    b.box(sin(a)*5.1,.4+cos(a)*5.1,-3.8,.48,.85,9.4,i%2?dark:gun,.1,'metal',[0,0,-a]);
+  }
+  // Oversized wide compressed-air cannon barrel.
+  b.tube(0,.4,-33.5,49,5.55,gun,'metal',28);
+  b.tube(0,.4,-33.5,46,4.95,body,'metal',28);
+  for(const [z,len,r,col] of [
+    [-12.2,2.2,6.05,dark],[-16.4,.95,6.18,brass],[-21.5,2.4,5.95,dark],
+    [-29.5,1.2,6.2,brass],[-38.2,2.8,6.05,dark],[-46.8,1.0,6.25,brass],
+    [-53.2,2.6,6.15,dark],[-56.8,1.8,6.45,gun]
+  ])b.tube(0,.4,z,len,r,col,'metal',28);
+  // Flared air-cannon muzzle lip + glowing internal chamber ring.
+  b.rod([0,.4,-57.5],[0,.4,-60.4],5.85,6.85,dark,'metal',28);
+  b.hoop(0,.4,-60.1,6.45,.34,1.1,brass,'metal',28);
+  b.tube(0,.4,-60.35,.22,5.3,ink,'rubber',24);
+  b.hoop(0,.4,-59.6,4.55,.22,1.0,0xffffff,'thunderGlow',24);
+  // Side pressure tank and copper feed pipes.
+  for(const s of [-1,1]){
+    b.tube(s*5.95,-1.5,-19.5,22,1.65,dark,'metal',16);
+    b.tube(s*5.95,-1.5,-19.5,18,1.76,brass,'metal',16);
+    b.hoop(s*5.95,-1.5,-12.5,1.78,.2,1.0,gun,'metal',16);
+    b.hoop(s*5.95,-1.5,-26.5,1.78,.2,1.0,gun,'metal',16);
+    b.rod([s*5.8,-.2,-11],[s*4.9,1.2,-8.5],.36,.36,brass,'metal',10);
+    // Glowing pressure sight tube along the upper flank.
+    b.box(s*5.55,1.4,-24.5,.45,1.2,12.5,ink,.12,'metal');
+    b.box(s*5.75,1.4,-24.5,.18,.68,10.8,0xffffff,.05,'thunderGlow');
+    // Structural lower support skid.
+    b.box(s*3.4,-5.1,-22.5,1.1,1.6,28,dark,.22,'rubber');
+  }
+  // Top carry rail and brass collar.
+  b.box(0,6.25,-20.5,2.4,1.4,24,dark,.24,'metal');
+  b.box(0,6.85,-20.5,1.6,.55,18,steel,.1,'metal');
+  markings(b,'thundergun',5.65,.3,-14.5,8.2);
+}
+function buildWunderwaffe(b,c){
+  const walnut=0x5c3824,brass=c.trim,steelDark=0x2e3133;
+  // Classic wooden rifle buttstock with brass buttplate.
+  const stock=[[-.4,-.7],[5.5,-.4],[12.5,-1.2],[12.5,-7.6],[9.8,-7.1],[5.2,-4.4],[.1,-4.8]];
+  profilePanel(b,stock,2.9,walnut,'wood',.24);
+  b.box(0,-4.4,12.85,3.2,6.8,.72,brass,.2,'metal');
+  // Receiver chassis.
+  shade(b,0,-.45,-9.5,5.2,5.1,19,steelDark,.42);
+  b.box(0,-3.2,-9.5,4.8,2.1,17.5,walnut,.42,'wood');
+  for(const s of [-1,1]){
+    b.box(s*2.72,.5,-9.5,.28,2.2,15.5,brass,.08,'metal');
+    for(const z of [-2.4,-7.4,-12.4,-16.8])b.bolt(s,2.78,.5,z,.24);
+  }
+  // Wooden lower forend cradling the Tesla barrel.
+  b.box(0,-2.0,-29,4.7,3.1,21,walnut,.55,'wood');
+  for(let i=0;i<6;i++){
+    b.box(0,-1.8,-21-i*2.9,5.0,1.9,.42,dark,.08,'metal');
+  }
+  // Copper-coiled heavy Tesla barrel.
+  b.tube(0,.35,-36.5,38,1.52,steelDark,'metal',20);
+  for(let i=0;i<11;i++){
+    b.hoop(0,.35,-20.5-i*2.55,1.88,.26,1.0,brass,'metal',20);
+  }
+  // Side capacitor drum & ribbed heat exchanger.
+  for(const s of [-1,1]){
+    b.tube(s*3.45,.15,-27.5,14,1.25,dark,'metal',16);
+    b.hoop(s*3.45,.15,-22,1.38,.18,1.0,brass,'metal',16);
+    b.hoop(s*3.45,.15,-33,1.38,.18,1.0,brass,'metal',16);
+    b.rod([s*3.45,.15,-34.5],[s*2.2,.35,-44],.28,.28,brass,'metal',10);
+  }
+  // Three iconic glowing Tesla vacuum bulbs mounted along the spine.
+  for(const z of [-10.5,-19.0,-27.5]){
+    b.tube(0,2.55,z,2.1,1.65,dark,'metal',16);
+    b.add(new T.CylinderGeometry(1.18,1.18,3.6,18),0xffffff,'waffeGlow',[0,4.5,z]);
+    b.add(new T.SphereGeometry(1.18,16,12),0xffffff,'waffeGlow',[0,6.25,z]);
+    b.hoop(0,3.2,z,1.38,.16,1.0,brass,'metal',16);
+    b.hoop(0,5.6,z,1.3,.14,1.0,brass,'metal',16);
+  }
+  // Brass busbars linking the three vacuum bulbs.
+  for(const s of [-1,1]){
+    b.rod([s*1.25,4.1,-10.5],[s*1.25,4.1,-27.5],.18,.18,brass,'metal',8);
+  }
+  // Three-prong Tesla fork emitter muzzle.
+  b.tube(0,.35,-51.5,4.2,2.45,brass,'metal',20);
+  b.tube(0,.35,-53.6,1.4,2.65,dark,'metal',20);
+  for(let i=0;i<3;i++){
+    const a=i*PI*2/3-PI/2;
+    const x=cos(a)*2.1,y=.35+sin(a)*2.1;
+    b.rod([x,y,-52.5],[x*.82,.35+sin(a)*1.7,-58.4],.34,.18,brass,'metal',10);
+    b.add(new T.SphereGeometry(.38,10,8),0xffffff,'waffeGlow',[x*.82,.35+sin(a)*1.7,-58.6]);
+  }
+  markings(b,'wunderwaffe',2.66,-.5,-8.5,6.8);
+}
+function buildFreezeGun(b,c){
+  const slate=c.ink,iceTrim=c.trim,brass=0x9c8256;
+  // Compact ergonomic cryo projector chassis.
+  shade(b,0,-.2,-10.5,5.0,4.8,20,slate,.52);
+  b.box(0,-2.8,-9.5,4.3,2.0,16.5,dark,.4,'rubber');
+  b.box(0,2.35,-8.2,3.6,.88,14.2,iceTrim,.28,'metal');
+  // Rear cryo cap with valve wheel.
+  b.tube(0,.15,-.1,1.8,2.65,dark,'metal',20);
+  b.hoop(0,.15,.8,2.1,.18,1.0,brass,'metal',20);
+  b.tube(0,.15,1.0,.35,1.2,0xffffff,'cryoGlow',16);
+  // Central vented translucent cryo chamber glowing ice blue.
+  b.tube(0,.45,-25.5,14.5,2.38,0xffffff,'cryoGlow',20);
+  for(const s of [-1,1]){
+    // Protective slotted cage ribs around the cryo core.
+    b.box(s*2.65,.45,-25.5,.38,1.15,15.4,slate,.1,'metal');
+    b.box(s*2.45,1.85,-25.5,.32,.48,15.4,iceTrim,.08,'metal');
+    b.box(s*2.45,-.95,-25.5,.32,.48,15.4,iceTrim,.08,'metal');
+    // Side liquid-nitrogen coolant lines.
+    b.rod([s*3.2,-1.1,-10],[s*3.15,-.8,-32],.38,.38,iceTrim,'metal',12);
+    b.tube(s*3.2,-1.0,-16.5,1.2,.56,brass,'metal',12);
+    b.bolt(s,2.55,.6,-6.2,.24);
+  }
+  for(const z of [-19,-22,-25,-28,-31]){
+    b.hoop(0,.45,z,2.58,.18,1.0,dark,'metal',20);
+  }
+  // Wide flared cryo diffuser nozzle.
+  b.tube(0,.45,-33.8,2.4,2.85,dark,'metal',20);
+  b.rod([0,.45,-34.8],[0,.45,-39.2],2.4,3.45,slate,'metal',24);
+  b.hoop(0,.45,-39.0,3.45,.22,1.0,iceTrim,'metal',24);
+  b.tube(0,.45,-39.25,.18,2.75,ink,'metal',20);
+  b.tube(0,.45,-39.32,.14,1.95,0xffffff,'cryoGlow',18);
+  markings(b,'freezegun',2.55,-.35,-8.5,6.5);
+}
+function buildGalil(b,c){
+  const body=c.ink,wood=0x6b452c;
+  // Folding tubular metallic skeleton stock.
+  b.box(0,-.15,1.1,3.2,2.6,2.2,dark,.24,'metal');
+  b.rod([0,.55,1.4],[0,.75,12.2],.42,.42,gun,'metal',12);
+  b.rod([0,-1.25,1.4],[0,-4.4,12.2],.42,.42,gun,'metal',12);
+  b.box(0,-2.0,12.5,2.4,6.4,1.05,ink,.26,'rubber');
+  // Classic milled receiver.
+  shade(b,0,-.5,-9.5,5.1,5.2,19.2,body,.38);
+  b.box(0,-3.3,-8.8,4.6,1.9,17.2,dark,.32,'metal');
+  b.box(0,2.2,-10.2,3.4,.62,24,dark,.12,'metal');
+  for(let i=0;i<14;i++)b.box(0,2.62,-1.5-i*1.65,3.2,.24,.82,gun,.05,'metal');
+  for(const s of [-1,1]){
+    b.box(s*2.65,.6,-6.2,.32,1.1,6.4,steel,.08,'metal');
+    for(const z of [-2,-14.5])b.bolt(s,2.6,-1.6,z,.24);
+  }
+  // Charging handle bent upward on the right side.
+  b.rod([2.55,.8,-6.2],[3.55,1.5,-6.2],.26,.22,steel,'metal',8);
+  // Ventilated wood & steel handguard.
+  b.box(0,-.75,-27.5,5.2,4.4,16.5,wood,.55,'wood');
+  for(const s of [-1,1]){
+    for(let i=0;i<5;i++)b.box(s*2.68,.2,-21.8-i*2.6,.12,.85,1.4,ink,.04,'metal');
+    b.box(s*2.62,-1.8,-27.5,.24,1.1,15.2,dark,.08,'metal');
+  }
+  // Gas tube & long fluted barrel with birdcage flash hider.
+  b.tube(0,1.4,-32.5,24,.78,gun,'metal',14);
+  b.tube(0,-.1,-42.5,22,1.12,gun,'metal',16);
+  b.box(0,1.2,-42.8,1.5,3.2,1.8,dark,.14,'metal');
+  b.tube(0,-.1,-52.2,4.2,1.35,dark,'metal',16);
+  for(const s of [-1,1])b.box(s*1.2,2.1,-42.8,.22,1.9,1.2,dark,.05,'metal');
+  // Under-barrel folded bipod legs.
+  for(const s of [-1,1])b.rod([s*.85,-2.1,-36.5],[s*1.1,-2.2,-48.5],.24,.22,dark,'metal',8);
+  markings(b,'galil',2.6,-.6,-8.6,6.8);
+}
+function buildCommando(b,c){
+  const body=c.ink;
+  // Collapsible tactical crane stock on buffer tube.
+  b.tube(0,.15,6.5,12,1.08,gun,'metal',16);
+  profilePanel(b,[[4.2,1.1],[12.6,1.1],[12.6,-6.2],[9.4,-5.4],[5.2,-2.3],[4.2,-1.6]],3.4,dark,'rubber',.25);
+  b.box(0,-2.5,12.85,3.6,7.4,.95,ink,.28,'rubber');
+  // Matte dark flat-top receiver + full Picatinny rail.
+  shade(b,0,-.45,-9.0,5.2,5.1,18.2,body,.34);
+  b.box(0,-3.2,-8.6,4.7,1.8,16.5,dark,.26,'metal');
+  b.box(0,2.3,-17.5,3.6,.82,34,dark,.14,'metal');
+  for(let i=0;i<22;i++)b.box(0,2.8,-1.8-i*1.48,3.4,.28,.78,gun,.06,'metal');
+  // Brass shell deflector & forward assist.
+  b.box(2.75,.55,-4.2,.65,1.6,1.8,gun,.1,'metal');
+  for(const s of [-1,1]){
+    b.box(s*2.72,.5,-8.8,.22,.95,5.8,steel,.06,'metal');
+    for(const z of [-2.2,-13.5])b.bolt(s,2.64,-1.4,z,.24);
+  }
+  // Quad-rail tactical handguard with side covers.
+  b.box(0,-.3,-26.5,5.4,4.8,17.2,body,.38,'metal');
+  for(const s of [-1,1]){
+    b.box(s*2.88,-.3,-26.5,.42,1.4,15.6,dark,.12,'rubber');
+    for(let i=0;i<8;i++)b.box(s*3.14,-.3,-20.2-i*1.8,.12,1.2,.7,c.trim,.04,'rubber');
+  }
+  // Stubby vertical foregrip.
+  b.tube(0,-4.4,-27.2,4.4,.95,dark,'rubber',12);
+  // Compact barrel + gas block + A2 flash hider.
+  b.tube(0,.1,-41.5,14.5,1.1,gun,'metal',16);
+  b.box(0,1.2,-39.6,1.4,3.0,1.8,dark,.12,'metal');
+  b.tube(0,.1,-47.8,3.6,1.34,dark,'metal',16);
+  markings(b,'commando',2.64,-.6,-8.6,7.0);
+}
+function buildRpk(b,c){
+  const body=c.ink,wood=0x7c4c2e;
+  // Classic laminated wood clubfoot LMG stock.
+  const stock=[[-.3,-.6],[5.2,-.3],[12.8,-.9],[12.8,-8.4],[10.2,-7.9],[4.8,-4.5],[-.3,-5.0]];
+  profilePanel(b,stock,3.4,wood,'wood',.28);
+  b.box(0,-4.6,13.1,3.5,7.4,.85,ink,.26,'metal');
+  // Long reinforced stamped steel receiver.
+  shade(b,0,-.55,-10.0,5.8,5.4,20.5,body,.36);
+  b.box(0,-3.4,-9.6,5.3,1.9,19.2,dark,.28,'metal');
+  b.box(0,2.25,-9.8,4.6,.72,18.2,gun,.16,'metal');
+  for(const s of [-1,1]){
+    b.box(s*2.96,.4,-7.5,.3,1.2,7.2,steel,.08,'metal');
+    for(const z of [-2.4,-7.8,-14.2,-18.4])b.bolt(s,2.98,-1.5,z,.28);
+  }
+  // Vented wooden lower handguard.
+  b.box(0,-1.2,-29.2,5.8,4.2,17.2,wood,.6,'wood');
+  for(const s of [-1,1]){
+    for(let i=0;i<6;i++)b.box(s*2.98,-.3,-22.5-i*2.4,.12,.8,1.2,ink,.04,'metal');
+  }
+  // Heavy long fluted LMG barrel with cooling ribs & slotted flash suppressor.
+  b.tube(0,1.25,-34.0,26,.92,gun,'metal',14);
+  b.tube(0,.1,-49.5,31,1.38,gun,'metal',18);
+  for(let i=0;i<6;i++)b.tube(0,.1,-39.5-i*2.2,.55,1.62,dark,'metal',18);
+  b.box(0,1.45,-56.5,1.4,3.1,1.8,dark,.12,'metal');
+  b.tube(0,.1,-62.2,4.6,1.62,dark,'metal',18);
+  // Folded heavy bipod under the barrel.
+  for(const s of [-1,1]){
+    b.rod([s*1.2,-1.8,-44.5],[s*1.45,-2.35,-58.5],.3,.28,dark,'metal',10);
+    b.box(s*1.45,-2.45,-59.0,.75,.7,1.4,gun,.1,'metal');
+  }
+  markings(b,'rpk',2.94,-.65,-9.6,7.4);
+}
+function buildSpas(b,c){
+  const body=c.ink,chrome=c.trim;
+  // Iconic folded top-frame metal skeleton stock with angled hook.
+  for(const s of [-1,1]){
+    b.box(s*2.15,2.75,-5.8,.48,.48,18.2,gun,.08,'metal');
+    b.box(s*2.15,1.95,3.2,.48,1.9,.52,dark,.08,'metal');
+  }
+  b.box(0,2.75,-14.6,4.8,.62,2.2,dark,.12,'metal');
+  b.box(0,3.2,2.8,4.6,.72,1.6,chrome,.14,'metal');
+  // Heavy angular combat shotgun receiver.
+  shade(b,0,-.5,-9.2,5.6,5.5,19.4,body,.34);
+  b.box(0,-3.4,-9.0,5.2,2.0,18.4,dark,.28,'metal');
+  for(const s of [-1,1]){
+    b.box(s*2.86,.5,-7.5,.3,1.4,6.4,steel,.06,'metal');
+    for(const z of [-2.4,-14.8])b.bolt(s,2.86,-1.6,z,.28);
+  }
+  // Perforated rectangular heat shield over the barrel.
+  b.box(0,1.45,-33.5,4.1,1.65,30,dark,.22,'metal');
+  for(const s of [-1,1]){
+    for(let i=0;i<11;i++){
+      b.box(s*2.1,1.5,-21-i*2.4,.12,.68,1.3,ink,.04,'metal');
+    }
+  }
+  // Heavy barrel + under-barrel magazine tube + barrel clamp.
+  b.tube(0,.35,-36.5,38,1.58,gun,'metal',20);
+  b.tube(0,-2.05,-34.2,33,1.36,dark,'metal',18);
+  b.box(0,-.8,-48.2,3.4,4.2,2.1,dark,.18,'metal');
+  // Thick ribbed pump forend.
+  b.box(0,-2.05,-28.5,5.3,4.0,14.8,dark,.62,'rubber');
+  for(let i=0;i<9;i++){
+    b.box(0,-2.05,-22.2-i*1.52,5.52,3.5,.5,gun,.1,'rubber');
+  }
+  // Heavy muzzle choke ring.
+  b.tube(0,.35,-55.0,2.6,1.88,dark,'metal',20);
+  b.tube(0,.35,-56.3,.18,1.32,ink,'metal',18);
+  markings(b,'spas',2.86,-.5,-9.0,7.2);
+}
+
 function bracing(b,name,side,c){
   const id=family[name]||name;
   if(id==='rocket')return comet(b,c);
+  if(id==='raygun')return buildRayGun(b,c);
+  if(id==='thundergun')return buildThundergun(b,c);
+  if(id==='wunderwaffe')return buildWunderwaffe(b,c);
+  if(id==='freezegun')return buildFreezeGun(b,c);
+  if(id==='galil')return buildGalil(b,c);
+  if(id==='commando')return buildCommando(b,c);
+  if(id==='rpk')return buildRpk(b,c);
+  if(id==='spas')return buildSpas(b,c);
   const {length:L,ink:base}=c;
   if(id==='spark'){
     shade(b,0,.1,-11.76,4.56,4.47,23.5,base,.39);
@@ -484,6 +811,47 @@ function bracing(b,name,side,c){
 function topDetail(b,id,c){
   if(id==='rocket')return cometWindow(b,c.eye);
   if(id==='halo')return topDetail(b,'ranger',c);
+  if(id==='galil')return topDetail(b,'ranger',c);
+  if(id==='raygun'){
+    // Retro ring sight & front blade for the Ray Gun.
+    b.box(0,3.1,-3.8,2.2,.65,2.4,c.trim,.12,'metal');
+    b.hoop(0,c.eye,-3.6,.95,.14,.85,c.trim,'metal',16);
+    b.box(0,3.6,-25.4,.35,1.25,.8,c.trim,.06,'metal');
+    b.tube(0,4.28,-25.4,.12,.18,0xffffff,'rayGlow',10);
+    return;
+  }
+  if(id==='thundergun'){
+    b.hoop(0,c.eye,-9.5,1.15,.16,1.0,c.trim,'metal',16);
+    b.box(0,6.9,-44.5,.45,1.3,1.2,dark,.08,'metal');
+    b.tube(0,7.55,-44.5,.18,.22,0xffffff,'thunderGlow',10);
+    return;
+  }
+  if(id==='wunderwaffe'||id==='freezegun'){
+    const glow=bo1GlowMat[id];
+    b.box(0,2.8,-3.5,2.8,.85,3.2,dark,.16,'metal');
+    for(const s of [-1,1])b.box(s*1.0,3.9,-3.2,.45,1.8,1.6,gun,.1,'metal');
+    const at=-c.length+6.5;
+    b.box(0,2.8,at,.55,2.1,1.0,dark,.08,'metal');
+    b.tube(0,4.0,at,.18,.2,0xffffff,glow,10);
+    return;
+  }
+  if(id==='commando'){
+    b.box(0,3.15,-3.2,3.4,.95,3.4,dark,.16,'metal');
+    b.hoop(0,c.eye,-2.8,1.28,.16,1.1,gun,'metal',16);
+    b.box(0,3.4,-39.6,.48,2.2,1.1,dark,.08,'metal');
+    return;
+  }
+  if(id==='rpk'){
+    b.box(0,2.85,-4.4,3.8,.75,4.2,dark,.16,'metal');
+    for(const s of [-1,1])b.box(s*1.4,3.75,-4.2,.52,1.75,2.2,gun,.1,'metal');
+    b.box(0,3.3,-56.5,.42,1.9,1.0,dark,.08,'metal');
+    return;
+  }
+  if(id==='spas'){
+    b.box(0,2.65,-3.5,2.8,.55,2.8,dark,.1,'metal');
+    b.box(0,2.75,-52.5,.38,.95,1.1,0xcda460,.08,'metal');
+    return;
+  }
   id=family[id]||id;
   if(id==='breaker'||id==='spark')return;
   const h=c.eye;
@@ -644,15 +1012,23 @@ function sightModel(id,style){
 // Each removable prop has its own pivot. The shop preview uses the same
 // model in its rest pose, while first-person animation can move it as a unit.
 const packs={
-  rocket:  {y:-8.34,z:-13.31,w:5.49,h:8.12,d:7.39,lean:.05},
-  spark:   {y:-9.12,z:-2.64,w:3.48,h:6.12,d:4.98,lean:-.22},
-  ripper:  {y:-9.56,z:-13.6,w:3.82,h:11.43,d:5.12,lean:.15},
-  ranger:  {y:-8.64,z:-13.45,w:4.04,h:10.36,d:5.68,lean:.17},
-  ember:   {y:-8.61,z:-13.45,w:4.27,h:10.24,d:5.88,lean:.12},
-  frost:   {y:-8.34,z:-13.45,w:4.47,h:9.86,d:6.23,lean:.05},
-  volt:    {y:-8.21,z:-13.46,w:4.38,h:9.36,d:6.42,lean:.09},
-  tempest: {y:-7.11,z:-13.36,w:8.19,h:8.65,d:9.65,lean:0},
-  breaker: {y:-6.19,z:-13.58,w:4.59,h:5.12,d:6.44,lean:0}
+  rocket:      {y:-8.34,z:-13.31,w:5.49,h:8.12,d:7.39,lean:.05},
+  spark:       {y:-9.12,z:-2.64,w:3.48,h:6.12,d:4.98,lean:-.22},
+  ripper:      {y:-9.56,z:-13.6,w:3.82,h:11.43,d:5.12,lean:.15},
+  ranger:      {y:-8.64,z:-13.45,w:4.04,h:10.36,d:5.68,lean:.17},
+  ember:       {y:-8.61,z:-13.45,w:4.27,h:10.24,d:5.88,lean:.12},
+  frost:       {y:-8.34,z:-13.45,w:4.47,h:9.86,d:6.23,lean:.05},
+  volt:        {y:-8.21,z:-13.46,w:4.38,h:9.36,d:6.42,lean:.09},
+  tempest:     {y:-7.11,z:-13.36,w:8.19,h:8.65,d:9.65,lean:0},
+  breaker:     {y:-6.19,z:-13.58,w:4.59,h:5.12,d:6.44,lean:0},
+  raygun:      {y:-7.45,z:-9.8,w:3.8,h:6.4,d:5.2,lean:-.08},
+  thundergun:  {y:-8.1,z:-14.5,w:6.2,h:7.6,d:7.8,lean:0},
+  wunderwaffe: {y:-8.2,z:-13.4,w:4.6,h:8.4,d:6.8,lean:.06},
+  freezegun:   {y:-7.8,z:-12.8,w:4.4,h:7.8,d:6.1,lean:.04},
+  galil:       {y:-8.9,z:-13.6,w:4.1,h:11.2,d:5.7,lean:.2},
+  commando:    {y:-8.7,z:-13.5,w:4.0,h:10.6,d:5.6,lean:.16},
+  rpk:         {y:-7.6,z:-14.0,w:8.8,h:9.2,d:8.8,lean:0},
+  spas:        {y:-6.4,z:-13.6,w:4.8,h:5.4,d:6.6,lean:0}
 };
 const packCache=new Map();
 function cassette(id,style='standard'){
@@ -908,6 +1284,8 @@ export function createGear(){
   const grip=V(),palm=new T.Group();gloves.add(palm);
   // The locally animated lamps must not change the colour of shared shop props.
   const localCharge=new T.MeshBasicMaterial({vertexColors:true,toneMapped:false});
+  const localGlow=new T.MeshBasicMaterial({color:0x49ff7b,toneMapped:false});
+  let glowBase=null;
   let throwArm,flipArm;
   let forwardUntil=0,impulse=0,flashing=0,swapping=0,bob=0,walking=0,running=0,swayX=0,swayY=0,tilt=0,lift=0;
   const stripes=new T.InstancedMesh(new T.BoxGeometry(.08,.86,.29),new T.MeshStandardMaterial({color:0xb6a17b,roughness:.71}),5);
@@ -934,19 +1312,24 @@ export function createGear(){
     if(mag!=='quick'&&mag!=='extended'&&mag!=='ion'&&mag!=='surge'&&mag!=='dense')mag='standard';
     const changed=current!==id;
     if(!Object.hasOwn(options,id)||(!changed&&tier===level&&sight===style&&magType===mag&&finish?.id===finishId))return;
+    const meta=bo1WeaponMeta(id);
     if(changed){
       if(prop){body.remove(prop);gloves.remove(hand);palm.remove(support);swapping=1}
       current=id;
       prop=buildDevice(id).clone();
-      hand=glove(Batch,id,false);
-      support=glove(Batch,family[id]||id,true);
+      const gripId=id==='raygun'?'spark':id;
+      hand=glove(Batch,gripId,false);
+      support=glove(Batch,family[gripId]||gripId,true);
       body.add(prop);gloves.add(hand);palm.add(support);
       thumb=support.getObjectByName('thumb');fingers=support.getObjectByName('fingers');
       grip.fromArray(support.userData.anchor);
       support.position.copy(grip).negate();
       impulse=flashing=0;flare.visible=false;burst.intensity=0;
       const spec=options[id];
-      flare.position.set(0,(family[id]||id)==='breaker'?.67:.03,-spec.length-.84);
+      const muzzleY=(family[id]||id)==='breaker'?.67:id==='raygun'?.55:id==='thundergun'||id==='freezegun'?.45:.03;
+      flare.position.set(0,muzzleY,-spec.length-.84);
+      flare.material.color.setHex(meta?.wonder?meta.muzzleColor:0xffffff);
+      burst.color.setHex(meta?.wonder?meta.muzzleColor:0xffab62);
       burst.position.set(-4,3,-spec.length+5);
     }
     if(changed||magType!==mag){
@@ -961,7 +1344,7 @@ export function createGear(){
       top=sightModel(id,style);
       prop.add(top);
       eye=style==='standard'?options[id].eye:options.ranger.eye;
-      const glassId=style==='standard'?(id==='halo'?'ranger':id):style;
+      const glassId=style==='standard'?(id==='halo'||id==='galil'?'ranger':id):style;
       for(const name in optics)optics[name].visible=name===glassId;
       const lens=optics[glassId];
       if(lens){
@@ -970,6 +1353,13 @@ export function createGear(){
       }
     }
     if(id==='rocket')prop.traverse(o=>{if(o.material===shared.charge)o.material=localCharge});
+    const glowKey=bo1GlowMat[id];
+    if(glowKey){
+      glowBase=papEmissive(id,level);
+      localGlow.color.setHex(glowBase);
+      const glowMat=shared[glowKey];
+      prop.traverse(o=>{if(o.material===glowMat||o.material===localGlow)o.material=localGlow});
+    }else glowBase=null;
     finish=applyFinish(prop,shared,finishId);
     const custom=finish.id!=='field';
     applyFinish(gloves,shared,finish.id);
@@ -979,7 +1369,7 @@ export function createGear(){
     stripes.material.color.setHex(custom?finish.accent:0xb6a17b);
     tier=level;
     stripes.count=Math.min(5,level);stripes.visible=!!level;
-    const side=id==='spark'?2.28:id==='tempest'?3.62:id==='breaker'?2.71:2.93;
+    const side=id==='spark'||id==='raygun'?2.28:id==='tempest'?3.62:id==='thundergun'?5.65:id==='breaker'?2.71:2.93;
     for(let i=0;i<stripes.count;i++){
       const m=new T.Matrix4().makeRotationX(.35);
       stripes.setMatrixAt(i,m.setPosition(-side-.04,id==='spark'?.41:.79,-(id==='spark'?15.78:id==='breaker'?13.37:9.78)-.61*i))
@@ -1072,9 +1462,14 @@ export function createGear(){
       localCharge.color.setHex(charged?0xc9bb91:0xbf703a);
       localCharge.color.multiplyScalar(charged?.68:.48);
     }
+    if(glowBase!=null){
+      localGlow.color.setHex(glowBase);
+      const pulseLevel=.78+.22*sin(t*(tier>0?7.2:4.6))+.38*flashing;
+      localGlow.color.multiplyScalar(pulseLevel);
+    }
     dt=Math.min(dt,.1);
     matchLighting(dt,state);
-    const short=current==='spark',pod=current==='rocket',spec=options[current];
+    const short=current==='spark'||current==='raygun',pod=current==='rocket',spec=options[current];
     const portrait=Math.min(1,aspect/1.48);
     if(state.gesture&&!throwArm){throwArm=openHand(Batch,false);applyFinish(throwArm,shared,finish.id);scene.add(throwArm)}
     if(throwArm){

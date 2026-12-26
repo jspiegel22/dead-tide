@@ -11,7 +11,7 @@ const lens=new T.SphereGeometry(.034,10,6);
 const band=new T.RingGeometry(.96,1,64);
 // Keep the baked highlights in the original Blender stands while toning
 // their turquoise glass and brass to match the painted equipment above.
-const shells=new T.MeshStandardMaterial({vertexColors:true,metalness:.29,roughness:.66});
+const shells=new T.MeshStandardMaterial({vertexColors:true,metalness:.38,roughness:.52});
 shells.onBeforeCompile=program=>{
   postSurface.onBeforeCompile(program);
   program.fragmentShader=program.fragmentShader.replace('#include <color_fragment>',`
@@ -140,7 +140,7 @@ function postFlash(rig){
 }
 function cockpit(){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(58,1,.02,6);
-  const rim=new T.DirectionalLight(0x82d9ff,3),key=new T.DirectionalLight(0xffe5bb,2.8);
+  const rim=new T.DirectionalLight(0x7dd4ff,3.6),key=new T.DirectionalLight(0xffdca6,3.2);
   rim.position.set(-2,1,-2);key.position.set(3,4,2);
   const rig=minigun();rig.rotation.set(-.118,Math.PI,0,'YXZ');
   const spark=postFlash(rig);
@@ -148,7 +148,7 @@ function cockpit(){
   // edge so the first visible highlight meets the flash, even on wide screens.
   spark.position.y=.169;
   spark.material.depthTest=false;
-  scene.add(rig,rim,key,new T.HemisphereLight(0xd6ecff,0xffcc94,1.54));
+  scene.add(rig,rim,key,new T.HemisphereLight(0xcce7ff,0x2f2119,1.32));
   return {rig,spark,scene,cam};
 }
 export function makePosts(scene,a){
@@ -227,7 +227,7 @@ export function makePosts(scene,a){
           spark.visible=true;
           spark.scale.setScalar((local?.49:.79)*(.89+.11*Math.cos(m.phase*16)));
           spark.material.rotation=m.phase*3.13;
-          spark.material.opacity=local?.68:1;
+          spark.material.opacity=local?.62:1;
           if(local)projectFlash(tip,spark,cabin.cam,cam,1.26);
           else spark.getWorldPosition(tip);
           shot.trails.round(tip,shot.end,local);
@@ -276,7 +276,7 @@ export function makePosts(scene,a){
     for(const m of models){m.pending=null;m.spin=0}
     last=-1;spot=null;clock=0;
   };
-  draw.cue=(e,trails,reduced)=>{
+  draw.cue=(e,trails,reduced,bo1FX)=>{
     if(e.type==='assist'){
       const anchor=keep?.fire(e);
       if(!e.point||!trails||reduced)return;
@@ -294,12 +294,14 @@ export function makePosts(scene,a){
       else if(!reduced){
         const v=m.root.position;
         trails.round(tip.set(v.x,v.y+1.21,v.z),[v.x,v.y+6,v.z]);
+        bo1FX?.thundergun?.([v.x,v.y+1.2,v.z],[0,1,0],{range:5.5,life:.32});
       }
     }else if(e.type==='storm'&&!reduced){
       for(let n=0;n<14;n++){
         const a=n*Math.PI/7,r=.56+.085*(n%5);
         trails.trace(end,[e.x+r*Math.sin(a),e.y+.1+Math.sin(n)**2*.71,e.z+r*Math.cos(a)],n%3?amber:0xfff2c6,.21,.023);
       }
+      bo1FX?.raygun?.([e.x,e.y+4.2,e.z],end,{radius:3.6});
     }
   };
   return draw;

@@ -17,11 +17,15 @@ const counts={spark:2,ripper:2,breaker:1,volt:1,ranger:2,tempest:2,ember:2,frost
 // back through the game's repeating harbor echo, especially on rapid bursts.
 const reports={
   spark:1.26,ripper:1.16,ranger:1.38,tempest:1.17,breaker:1.15,volt:1.32,ember:1.28,frost:1.18,
-  pulse:1.04,echo:1.11,nova:1.08,halo:1.13
+  pulse:1.04,echo:1.11,nova:1.08,halo:1.13,
+  raygun:1.24,thundergun:1.36,wunderwaffe:1.34,freezegun:1.19,
+  galil:1.22,commando:1.18,rpk:1.25,spas:1.20
 };
 // Use alternate takes of the recorded sounds without electronic overlays.
 const voices={
-  pulse:['ripper',1.08],echo:['breaker',.91],nova:['ranger',1.07],halo:['volt',.94]
+  pulse:['ripper',1.08],echo:['breaker',.91],nova:['ranger',1.07],halo:['volt',.94],
+  raygun:['ember',1.35],thundergun:['breaker',.68],wunderwaffe:['volt',1.42],freezegun:['frost',1.28],
+  galil:['ranger',.96],commando:['ripper',.98],rpk:['tempest',.92],spas:['breaker',.86]
 };
 const samples=Object.create(null), active=new Set();
 let preparation;

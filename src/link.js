@@ -33,6 +33,7 @@ export function apply(room,p,m,bufferSize=5){
   if(m.type==='ready')room.skip(p,m);
   if(m.type==='shop')room.shop(p,m.open);
   if(m.type==='buy')room.buy(p,m.item);
+  if(m.type==='fun'&&room.applyFun)room.applyFun(p,m);
   if(m.type==='pause'&&room.solo){room.paused=!!m.on;p.queue=[]}
   if(m.type!=='input'||room.shopping||room.paused||p.hp<=0||!['wave','break'].includes(room.phase))return;
   const i={seq:Math.floor(clamp(num(m.seq),0,1e9)),yaw:clamp(num(m.yaw),-1e5,1e5),pitch:clamp(num(m.pitch),-1.42,1.42),r:clamp(num(m.r),-1,1),f:clamp(num(m.f),-1,1)};

@@ -143,9 +143,9 @@ test('sentry boost waits for contact and a battery can re-prime it only once',()
 test('all twelve roles get true per-slot tradeoffs and fitting any cell preserves inventory',()=>{
   const {game:g,p}=squad();atPost(g,p);
   assert.deepEqual(Object.keys(guns),Object.keys(traits));
-  p.points=100000;
+  p.points=500000;
   const primaries=Object.keys(guns).filter(id=>!guns[id].special);
-  assert.equal(primaries.length,12);
+  assert.equal(primaries.length,20);
   for(const id of primaries){
     g.buy(p,id);
     const clip=p.inventory[id],sum=clip.mag+clip.stock;

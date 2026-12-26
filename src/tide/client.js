@@ -29,6 +29,7 @@ import {surveyHTML,mountSurvey} from 'tide/survey.js';
 import {startShop} from 'tide/shop.js';
 import {syncWindowPanels,DT,move,clamp,arenaFor,solids,dist,sameLevel,clear,nearRescue,startingCredits} from 'tide/shared.js';
 import {graphics} from 'tide/render.js';
+import {createBo1Panel} from 'tide/bo1-ui.js';
 import {rows,feedback,hud,notice} from 'tide/hud.js';
 import {airliftPose} from 'tide/airlift-path.js';
 import {setAudio,sound,warnWave,resetWarnings,updateFlyover,prepareAudio,setFeedbackVolume} from 'tide/audio.js';
@@ -564,10 +565,37 @@ function update(s,restored=false){
     }
     if(event.type==='dispatch'){notice(event.text,3000);sound('pickup',.72);continue}
     if(event.type==='mark'){sound('click',.7);continue}
+    if(event.type==='fun'){
+      if(event.notice)notice(event.notice,2200);
+      if(event.state)window.__bo1FunState=event.state;
+      bo1Panel?.render?.();
+      continue;
+    }
+    if(event.type==='raygun_fx'||event.type==='thundergun_fx'||event.type==='wunderwaffe_fx'||event.type==='freezegun_fx'){
+      engine?.triggerBo1FX?.(event);
+      continue;
+    }
     const e=remote?actions.confirm(event,id):event;
     engine.event(e,listener,s.players);feedback(e,listener,s,p)
   }
 }
+const bo1Panel=createBo1Panel({
+  toggleKey:'F9',
+  getState:()=>window.__bo1FunState||state?.fun||null,
+  onAction:a=>{
+    if(!a||!socket)return;
+    const msg={type:'fun'};
+    if(a.type==='give'){msg.kind='weapon';msg.weapon=a.weapon;}
+    else if(a.type==='ammo'||a.type==='zombies'){msg.kind=a.type;msg.mode=a.key;}
+    else if(a.type==='toggle'){msg.kind='toggle';msg.key=a.key;}
+    else if(a.type==='speed'){msg.kind='speed';msg.dir=a.dir;}
+    else if(a.type==='points'){msg.kind='points';msg.amount=a.amount;}
+    else if(a.type==='world'){msg.kind='world';msg.key=a.key;msg.value=a.value;msg.dir=a.dir;}
+    else if(a.type==='reset'){msg.kind='reset';}
+    else return;
+    send(msg);
+  }
+});
 $('shell').addEventListener('click',async e=>{
   const choice=e.target.closest('[data-map],[data-mode]');
   if(choice&&screen==='home'&&!opening){

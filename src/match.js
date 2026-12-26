@@ -1,3 +1,4 @@
+import {createFunState,applyFunAction,getWorldMultipliers,STOCK_REFILL,DEFAULT_JUMP,DEFAULT_GRAVITY} from 'tide/bo1-fun.js';
 import {addBots,botInput,botLimit} from 'tide/bots.js';
 import {encodeEnemy} from 'tide/frames.js';
 import {quillStep,tickQuills} from 'tide/quill.js';
@@ -213,7 +214,7 @@ export class Match{
     this.ruins=[];this.wires=[];this.flying=[];this.quills=[];this.lures=[];this.supports=[];
     this.options=roomOptions({},this.arena.id,this.hunt,0);
     this.run=campaign(this);
-    this.timer=0;this.left=0;this.age=0;this.uid=0;this.foes=[];this.items=[];this.events=[];this.buffs={surge:0,freeze:0};
+    this.timer=0;this.left=0;this.age=0;this.uid=0;this.foes=[];this.items=[];this.events=[];this.buffs={surge:0,freeze:0};this.fun=null;
   }
   restoreBars(){
     this.bars=this.arena.bars.map(b=>b.openInitially?0:100);
@@ -316,6 +317,52 @@ export class Match{
     if(this.phase==='wave')scaleQueue(this,this.players.size,true);
     this.emit('dispatch',{text:'Horde size changed to '+hordeSize+'×'});
     return true;
+  }
+  funPlayer(p){
+    if(!this.fun?.active||!p)return null;
+    return this.fun.players[p.id]||this.fun.players[p.slot]||null;
+  }
+  funState(){
+    if(!this.fun)return null;
+    const f=this.fun;
+    return {
+      active:!!f.active,
+      infiniteClip:!!f.infiniteClip,
+      infiniteStock:!!f.infiniteStock,
+      oneHit:!!f.oneHit,
+      passive:!!f.passive,
+      timescale:f.timescale,
+      jump:f.jump,
+      gravity:f.gravity,
+      notice:f.notice||null,
+      players:Object.fromEntries(Object.entries(f.players).map(([k,v])=>[k,{...v}]))
+    };
+  }
+  applyFun(p,m){
+    if(!p||(!this.solo&&p.id!==this.host)||this.players.get(p.id)!==p)return {ok:false,reason:'unauthorized'};
+    this.fun??=createFunState();
+    const all=[...this.players.values()];
+    const res=applyFunAction(this.fun,m,all,this.foes,guns);
+    if(!res.ok)return res;
+    if(res.kind==='weapon'&&res.given){
+      const target=m.target&&m.target!=='all'?this.players.get(m.target)||all.find(q=>q.slot===m.target)||p:p;
+      if(target&&Object.hasOwn(guns,res.given)){
+        target.inventory[res.given]??=gunState(res.given,target.finish);
+        equip(target,res.given);
+        this.emit('notice',{id:target.id,text:guns[res.given].name+' equipped'});
+      }
+    }
+    if(res.kind==='zombies'&&m.mode==='clear'){
+      this.foes=this.foes.filter(e=>e.hp>0);
+    }
+    if(res.kind==='ammo'&&m.mode==='refill'){
+      for(const q of all){
+        if(m.target&&m.target!=='all'&&q.id!==m.target&&q.slot!==m.target)continue;
+        for(const clip of q.loadout)if(clip)clip.stock=Math.max(clip.stock,stats(clip).stock||STOCK_REFILL);
+      }
+    }
+    this.emit('fun',{state:this.funState(),notice:res.notice||null});
+    return res;
   }
   emote(p,kind){
     if(!['wave','break'].includes(this.phase)||this.paused||this.shopping||p.hp<=0||p.held||p.nextEmote>this.age)return;
@@ -582,11 +629,17 @@ export class Match{
     else if(i.switch)equip(p,p.loadout.find(g=>g.id!==p.gun).id);
     if(i.buy)this.use(p);
     const spec=useActions(p,i,this.age-p.missed*DT,this.emitAction);
+    if(this.fun?.active){
+      const clip=p.loadout.find(q=>q.id===p.gun);
+      if(clip&&this.fun.infiniteClip){clip.mag=Math.max(clip.mag,stats(clip).mag);p.reload=0}
+      if(clip&&this.fun.infiniteStock)clip.stock=Math.max(clip.stock,stats(clip).stock||STOCK_REFILL);
+    }
     if(spec?.special)launchComet(this,p);
     else if(spec)this.fire(p,spec,i.aim);
   }
   damage(p,e,raw,head=false,assisted=false,cause){
     if(e.hp<=0)return 0;
+    if(this.fun?.active&&this.fun.oneHit&&raw>0)raw=Math.max(raw,e.hp);
     if(this.players.size>1&&!assisted){
       e.contributors??=new Map();
       e.contributors.set(p.id,this.age);
@@ -692,7 +745,68 @@ export class Match{
       if(target){
         damage(target,traitPower(p,target,g,this.age,this.buffs),head);
         if(g.burn||g.chill)this.statusHit(p,target,g);
+        if(g.chain){
+          const maxJumps=typeof g.chain==='number'?g.chain:5;
+          const range=5.5,seen=new Set([target]),arcs=[];
+          let prev=target;
+          for(let j=0;j<maxJumps;j++){
+            let next,bestD=range;
+            for(const q of this.foes){
+              if(q.hp<=0||seen.has(q)||!sameLevel(prev,q))continue;
+              const d=dist(prev,q);
+              if(d<bestD){bestD=d;next=q}
+            }
+            if(!next)break;
+            seen.add(next);
+            const y1=(prev.floor||0)+(prev.air||0)+1.15;
+            const y2=(next.floor||0)+(next.air||0)+1.15;
+            arcs.push([round(prev.x),round(y1),round(prev.z),round(next.x),round(y2),round(next.z)]);
+            damage(next,traitPower(p,next,g,this.age,this.buffs)*.9,false);
+            prev=next;
+          }
+          if(arcs.length)this.emit('wunderwaffe_fx',{id:p.id,arcs});
+        }
       }
+    }
+    if(g.splash&&point){
+      const radius=typeof g.splash==='number'?g.splash:3.4;
+      const center={x:point[0],z:point[2],floor:Math.max(0,point[1]-1.0)};
+      for(const q of this.foes){
+        if(q.hp<=0||!sameLevel(center,q))continue;
+        const d=Math.hypot(q.x-point[0],q.z-point[2]);
+        if(d>radius)continue;
+        const falloff=1-.65*(d/radius);
+        damage(q,traitPower(p,q,g,this.age,this.buffs)*falloff*.85,false);
+      }
+      this.emit('raygun_fx',{id:p.id,x:round(point[0]),y:round(point[1]),z:round(point[2]),radius});
+    }
+    if(g.knockback){
+      const range=10,force=typeof g.knockback==='number'?g.knockback:6.5;
+      const fx=-Math.sin(p.yaw),fz=-Math.cos(p.yaw);
+      let count=0;
+      for(const q of this.foes){
+        if(q.hp<=0||!sameLevel(p,q))continue;
+        const rx=q.x-p.x,rz=q.z-p.z,d=Math.hypot(rx,rz);
+        if(d<.05||d>range)continue;
+        if((rx*fx+rz*fz)/d<.55)continue;
+        const push=force*(1-.4*(d/range));
+        slide(q,(rx/d)*push,(rz/d)*push,.31,this.solid);
+        q.attack=0;q.hurt=.28;q.cool=Math.max(q.cool||0,.45);
+        damage(q,traitPower(p,q,g,this.age,this.buffs)*(1-.35*(d/range)),false);
+        count++;
+      }
+      this.emit('thundergun_fx',{id:p.id,x:round(p.x),y:round(y0),z:round(p.z),yaw:round(p.yaw),pitch:round(p.pitch),range,count});
+    }
+    if(g.chill&&(g.wonder||p.gun==='freezegun')&&point){
+      const radius=3.8;
+      const center={x:point[0],z:point[2],floor:Math.max(0,point[1]-1.0)};
+      for(const q of this.foes){
+        if(q.hp<=0||!sameLevel(center,q))continue;
+        if(Math.hypot(q.x-point[0],q.z-point[2])<=radius){
+          q.chillUntil=Math.max(q.chillUntil||0,this.age+3.6);
+        }
+      }
+      this.emit('freezegun_fx',{id:p.id,x:round(point[0]),y:round(point[1]),z:round(point[2]),radius});
     }
     // Sum only confirmed contacts. A burst produces one number, including
     // any finishing hit's full value, irrespective of the target's health.
@@ -805,10 +919,12 @@ export class Match{
   }
   hit(p,e,amount){
     if(!p||p.hp<=0||p.grace>0)return;
+    const fp=this.funPlayer(p);
+    if(fp?.god)return;
     const hurt=Math.round(amount*difficultyFor(this).damage*(1+Math.min(.9,Math.max(0,this.wave-1)*.042))*(1-armorReduction[p.armor]));
     if(p.hp-hurt<45||p.held)this.run.quietUntil=this.age+3.25;
     const absorbed=Math.min(hurt,p.bag.plate);
-    p.bag.plate-=absorbed;p.hp=Math.max(0,p.hp-hurt+absorbed);p.grace=.48;p.since=0;
+    p.bag.plate-=absorbed;p.hp=Math.max(fp?.demigod?1:0,p.hp-hurt+absorbed);p.grace=.48;p.since=0;
     if(absorbed&&!p.bag.plate)this.emit('notice',{id:p.id,text:'Plate broken'});
     if(!p.hp&&p.perks.includes('chance')&&p.savedWave!==this.wave){
       p.savedWave=this.wave;p.hp=35;p.grace=1.65;
@@ -836,6 +952,12 @@ export class Match{
   }
   pursue(e,alive,drag){
     if(e.hp<=0)return;
+    if(this.fun?.active){
+      if(this.fun.passive){e.speed=0;e.attack=Math.max(0,e.attack-DT);e.hurt=Math.max(0,e.hurt-DT);return}
+      const seen=alive.filter(q=>!this.funPlayer(q)?.notarget);
+      if(!seen.length){e.speed=0;e.attack=Math.max(0,e.attack-DT);e.hurt=Math.max(0,e.hurt-DT);return}
+      alive=seen;
+    }
     if(e.rise>0){
       e.rise=Math.max(0,e.rise-DT/1.1);e.hurt=Math.max(0,e.hurt-DT);
       e.yaw=Math.atan2(alive[0].x-e.x,alive[0].z-e.z);return;
@@ -1091,7 +1213,18 @@ export class Match{
       // A late packet is different from releasing a key. Never invent
       // ground travel, but don't restart a sprint for one missed tick.
       if(inp||p.vault||p.y>0||p.queuedJump){
-        p.gaps=0;move(p,i,this.solid);
+        p.gaps=0;
+        const fp=this.funPlayer(p);
+        const px=p.x,pz=p.z,py=p.y;
+        move(p,i,this.solid);
+        if(fp&&!p.vault&&fp.speed!==1){
+          slide(p,(p.x-px)*(fp.speed-1),(p.z-pz)*(fp.speed-1),R,this.solid);
+        }
+        if(this.fun?.active&&!p.vault&&(this.fun.jump!==DEFAULT_JUMP||this.fun.gravity!==DEFAULT_GRAVITY)){
+          const wm=getWorldMultipliers(this.fun);
+          if(py===0&&p.y>0&&p.vy>0&&wm.jumpScale!==1)p.vy*=Math.sqrt(wm.jumpScale);
+          if(p.y>0&&wm.gravityScale!==1)p.vy+=16*DT*(1-wm.gravityScale);
+        }
       }else if(++p.gaps>3){
         p.vx=p.vz=p.speed=0;
       }
@@ -1213,6 +1346,7 @@ export class Match{
       left:this.foes.length+this.left,age:round(this.age),buffs:{...this.buffs},items:this.items,
       players:[...this.players.values()].map(p=>({id:p.id,...(p.bot?{bot:true}:{}),post:p.hp?p.post??null:null,held:p.held,pinned:p.pinned,escape:p.escape,escapeMax:escapeMax(this,p),splatter:round(Math.max(0,(p.splatterUntil||0)-this.age)),rescue:round(p.rescue),name:p.name,slot:p.slot,character:p.character,finish:p.finish,vault:p.vault,aim:!p.held&&p.hp>0&&p.gaps<10&&!!p.aimHeld,crouch:round(p.crouch||0),emote:this.age<p.nextEmote?p.emote:'',emoteAt:this.age<p.nextEmote?round(p.emoteAt):0,armor:p.armor,mobility:p.mobility,...(this.keep?{cacheWave:p.cacheWave}:{}),bag:{...p.bag},...fieldState(p),recover:round(p.recover),perks:p.perks.slice(),licenses:p.licenses.slice(),cargo:p.cargo,savedWave:p.savedWave,owned:Object.keys(p.inventory),storedMags:storedMags(p),levels:Object.fromEntries(Object.values(p.inventory).map(g=>[g.id,g.level])),floor:round(p.floor),x:round(p.x),y:round(p.y),z:round(p.z),vx:round(p.vx),vy:round(p.vy),vz:round(p.vz),queuedJump:round(p.queuedJump),ledge:round(p.ledge||0),yaw:round(p.yaw),pitch:round(p.pitch),speed:round(p.speed),hp:Math.ceil(p.hp),gun:p.gun,loadout:p.loadout.map(g=>({...g})),...actionState(p,this.age-p.missed*DT),points:p.points,cashAtRisk:p.cashAtRisk||0,kills:p.kills,ack:p.ack,revive:round(p.revive)})),
       enemies:this.foes.map(e=>enemyState(e,this.age,packed)),
+      ...(this.fun?.active?{fun:this.funState()}:{}),
       events:this.events.splice(0)};
   }
 }
